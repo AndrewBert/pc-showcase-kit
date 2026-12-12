@@ -8,7 +8,8 @@
  },
  "case": {
   "glb": "case.glb",
-  "b64": "case.b64.txt"
+  "b64": "case.b64.txt",
+  "placement": {"reversed": true, "height": 471, "underLift": 18, "offsetX": -9, "turn": 180}
  },
  "parts": [
   {

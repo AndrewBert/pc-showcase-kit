@@ -94,9 +94,12 @@ const ZN=V(0,0,-1),YU=V(0,1,0);
 
 // ---------- world groups: pc (whole computer), cad (case + parts, flipped for reversed mode)
 const pc=new T.Group();S.add(pc);
-const cad=new T.Group();pc.add(cad);cad.rotation.z=Math.PI;cad.position.y=471;   // upside down, as the EVO mounts in reversed mode
-pc.rotation.y=Math.PI;pc.position.x=-9;                                             // front faces the viewer, glass on the right
-const under=new T.Group();under.scale.x=-1;under.position.y=18;pc.add(under);        // feet + I/O module stay at the bottom
+// placement comes from build.json "case": reversed: true turns the case upside down (as the O11D EVO mounts in reversed mode) and lifts it by
+// height mm so it stands on its feet; underLift lifts the 'under' group (feet + I/O, kept at the bottom); offsetX centres it; turn faces it to the viewer
+const CP=Object.assign({reversed:false,height:0,underLift:0,offsetX:0,turn:180},CASE.placement);
+const cad=new T.Group();pc.add(cad);if(CP.reversed){cad.rotation.z=Math.PI;cad.position.y=CP.height}
+pc.rotation.y=CP.turn*DEG;pc.position.x=CP.offsetX;
+const under=new T.Group();if(CP.reversed)under.scale.x=-1;under.position.y=CP.underLift;pc.add(under);
 // ---------- studio: gradient backdrop, glossy floor with a blurred mirror reflection, soft shadows
 const HZ=new T.Color(.016,.018,.023),ZEN=new T.Color(.0025,.003,.004),POOL=new T.Color(.05,.055,.068);
 const dome=new T.Mesh(new T.SphereGeometry(30000,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{hz:{value:HZ},zn:{value:ZEN}},
@@ -203,8 +206,10 @@ fetchCase().then(buf=>loader.parse(buf,'',gl=>{
     m.castShadow=k!=='glass'&&k!=='led';m.receiveShadow=k!=='led';
     if(k==='glass'){glassMeshes.push(m);m.renderOrder=2;m.visible=st.glass}
     if(k==='panel'){panelMeshes.push(m);m.visible=st.panel}
-    if(k==='led'){ledGeo=m.geometry;const p=ledGeo.attributes.position,n=p.count,v=new T.Vector3();ledS=new Float32Array(n);
-      for(let i=0;i<n;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrix);ledS[i]=((v.x+132)/278+(v.z+242)/476)*.5+v.y/1800}
+    if(k==='led'){ledGeo=m.geometry;const p=ledGeo.attributes.position,n=p.count,v=new T.Vector3(),bb=new T.Box3();ledS=new Float32Array(n);
+      for(let i=0;i<n;i++)bb.expandByPoint(v.fromBufferAttribute(p,i).applyMatrix4(m.matrix));const sz=bb.getSize(new T.Vector3()).max(new T.Vector3(1,1,1));
+      // the rainbow runs diagonally across the strips, scaled to the strips' own size, so any case's LED layout gets one full sweep
+      for(let i=0;i<n;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrix);ledS[i]=((v.x-bb.min.x)/sz.x+(v.z-bb.min.z)/sz.z)*.5+v.y/(4*sz.y)}
       ledGeo.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3),3))}
     (k==='under'?under:cad).add(m);reg.case.push(m);
   });

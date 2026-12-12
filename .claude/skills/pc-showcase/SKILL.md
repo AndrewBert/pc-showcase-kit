@@ -56,9 +56,7 @@ The default grouping guesses from part names. Each maker names parts differently
 
 Use `inspect_case.py` again (on `build\case_raw.glb`) to find the motherboard tray and standoffs, the PCIe slot openings, the PSU bay, the drive cage and the fan brackets. Its numbers are the CAD file's own millimetres, Y up, with the origin wherever the maker put it.
 
-The page doesn't use those numbers as they are: it puts the converted model in a `cad` group (and the feet and bottom I/O in an `under` group) with its own position and rotation. In the example, `cad.position.y=471` and `cad.rotation.z=Math.PI` were set for the O11D EVO in reversed mode. For a new case, set those from the case's bounds (the `bounds mm` line `inspect_case.py` prints) so the case stands on y = 0, then convert each mounting point into the page's coordinates through the same move and rotation, and write it down in mm.
-
-Reversed-layout cases are flipped upside down: rotate the case group by 180° around Z and keep the feet and bottom I/O in an `under` group, as the example does (`under_below_mm` in the rules file). A standard-layout case needs no rotation.
+The page doesn't use those numbers as they are: it puts the converted model in a `cad` group (and the feet and bottom I/O in an `under` group) and moves them by `case.placement` in `viewer/build.json`: `reversed` turns the case 180° around Z (reversed-layout cases are mounted upside down), `height` lifts it so it stands on y = 0, `underLift` lifts the feet and bottom I/O (`under_below_mm` in the rules file), `offsetX` centres it and `turn` faces it to the viewer. The example's values are for the O11D EVO in reversed mode. For a new case, set them from the case's bounds (the `bounds mm` line `inspect_case.py` prints); a standard-layout case uses `reversed: false`. Then convert each mounting point into the page's coordinates through the same move and rotation, and write it down in mm.
 
 ## 5. Build and place the parts
 
