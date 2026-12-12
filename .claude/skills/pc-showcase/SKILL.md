@@ -68,7 +68,6 @@ The page is split so you change data and part files, not the engine (`viewer/REA
 - Place each part on its mounting point from step 4.
 - Fans: `putFan(kind, part, x, y, z, axis)` in `fans.js`. Count and place them to match the user's answer.
 - Showcase camera: each entry of `showcase.shots` in `build.json` is a cut, with keys `[beat, target x, y, z, azimuth, elevation, distance]`. Point the GPU, cooler and memory shots at where those parts now sit.
-- Remove the example's desk scene monitors or rebuild them from the monitors step 1 found (`main.js`, `desk scene`).
 
 ## 6. Build and check the page
 

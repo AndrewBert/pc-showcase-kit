@@ -66,10 +66,10 @@ if(HDR)try{
    void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;vec2 q=vUv-.5;c*=1.-vig*smoothstep(.12,.62,dot(q,q));gl_FragColor=vec4(c*fade,1.);}`});
   bloomFx=[new UnrealBloomPass(new T.Vector2(4,4),.5,.55,1.1),grade];fin=grade.uniforms;
   // ambient occlusion (GTAO): soft contact shading where parts meet (RAM in its slots, cables, fins, the case on the floor).
-  // It runs at CSS-pixel resolution (half res on a 2x phone), skips see-through things that write no depth (the glass, the floor shadows, light halos), and switches itself off on a slow device
+  // It runs at CSS-pixel resolution (half res on a 2x phone), skips see-through things that write no depth (the glass, the floor shadows), and switches itself off on a slow device
   try{ao=new GTAOPass(S,cam,4,4,undefined,{radius:250,thickness:250,distanceExponent:2,distanceFallOff:1,scale:1.6,samples:16},{radius:6,lumaPhi:10,depthPhi:2,normalPhi:3});
-    ao.blendIntensity=1;ao.normalMaterial.side=T.DoubleSide;   // some meshes are only seen from inside (the curved monitor face)
-    // glowing things (fan rings, LEDs, screens) are their own light, so occlusion fades out on bright pixels and the RGB stays as bright as before
+    ao.blendIntensity=1;ao.normalMaterial.side=T.DoubleSide;   // some meshes are seen from both sides
+    // glowing things (fan rings, LEDs) are their own light, so occlusion fades out on bright pixels and the RGB stays as bright as before
     const bm=ao.blendMaterial;bm.uniforms.tScene={value:null};
     bm.fragmentShader=`uniform float intensity;uniform sampler2D tDiffuse,tScene;varying vec2 vUv;
     void main(){vec4 a=texture2D(tDiffuse,vUv);float l=dot(texture2D(tScene,vUv).rgb,vec3(.2126,.7152,.0722));
@@ -238,38 +238,8 @@ fetchCase().then(buf=>loader.parse(buf,'',gl=>{
   load.remove();
 },err=>{load.textContent='The case model did not load. Reload to try again.'})).catch(()=>{load.textContent='The case model did not load. Reload to try again.'});
 
-// ---------- desk scene
-const desk=new T.Group();S.add(desk);desk.visible=false;
-const wood=canvasTex(1024,256,(g,w,h)=>{g.fillStyle='#3b2a20';g.fillRect(0,0,w,h);let s=11;for(let i=0;i<140;i++){s=s*16807%2147483647;const y=s%h;g.strokeStyle=`rgba(${20+s%40},${12+s%20},8,.35)`;g.lineWidth=1+s%3;g.beginPath();g.moveTo(0,y);for(let x=0;x<=w;x+=64)g.lineTo(x,y+Math.sin(x/90+i)*4);g.stroke()}});
-B(2400,30,800,new T.MeshPhysicalMaterial({map:wood,roughness:.5,clearcoat:.2,clearcoatRoughness:.45}),0,-15,-100,desk).receiveShadow=true;
-[[-1150,-480],[1150,-480],[-1150,280],[1150,280]].forEach(p=>B(50,710,50,std(0x111214,.7,.35),p[0],-385,p[1],desk));
-B(900,3,380,std(0x15171a,0,.95),150,1.5,80,desk).receiveShadow=true;
-const wall=canvasTex(1024,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#1b0f3a');gr.addColorStop(.5,'#5a1f6e');gr.addColorStop(1,'#0e6f78');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='rgba(255,255,255,.08)';for(let i=0;i<9;i++){g.beginPath();g.arc(w*(i/8),h*.8,120+i*20,0,7);g.fill()}});
-const scrM=new T.MeshBasicMaterial({map:wall,color:new T.Color(1.2,1.2,1.2)});   // screens only emit: no glare spots from the key light
-// room: back wall + floor so the desk is not floating in a void, and the screens wash the wall and desk with light
-B(12000,5200,20,std(0x1e2026,0,.9),0,1500,-600,desk).receiveShadow=true;
-B(12000,20,7000,std(0x17181b,.1,.6),0,-750,2700,desk).receiveShadow=true;
-const halo=(x,y,w,h,rgb,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:new T.Color(k,k,k),
-  map:canvasTex(256,256,(g)=>{const r=g.createRadialGradient(128,128,0,128,128,128);r.addColorStop(0,`rgba(${rgb},.9)`);r.addColorStop(.45,`rgba(${rgb},.28)`);r.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=r;g.fillRect(0,0,256,256)})}));m.position.set(x,y,-588);desk.add(m)};
-halo(150,430,3000,1900,'120,70,255',.5);halo(-640,420,1900,1300,'40,190,200',.28);halo(960,420,1900,1300,'40,190,200',.28);
-const deskL=[[150,420,260,0xb9a0ff,.5*1250,1900]].map(([x,y,z,c,i,d])=>{const l=new T.PointLight(c,0,d,1);l.userData.i=i;l.position.set(x,y,z);S.add(l);return l});
-const mon=new T.Group();desk.add(mon);
-const Rr=1000,arc=713/Rr,cz=-330+Rr;
-const backC=new T.Mesh(new T.CylinderGeometry(Rr+20,Rr+20,410,64,1,true,Math.PI-arc/2,arc),new T.MeshPhysicalMaterial({color:0xaeb2b8,roughness:.3,clearcoat:.6,side:T.DoubleSide}));
-const faceM=scrM.clone();faceM.side=T.BackSide;
-const face=new T.Mesh(new T.CylinderGeometry(Rr,Rr,394,64,1,true,Math.PI-arc/2+.008,arc-.016),faceM);
-const bez=new T.Mesh(new T.CylinderGeometry(Rr+2,Rr+2,410,64,1,true,Math.PI-arc/2,arc),std(0x0b0c0e,.2,.5,{side:T.BackSide}));
-[backC,face,bez].forEach(m=>{m.position.set(150,400,cz);mon.add(m)});
-const ring=new T.Mesh(new T.TorusGeometry(70,5,10,64),glow(.55,1,.55,2));ring.position.set(150,400,-362);mon.add(ring);
-B(60,320,40,std(0xaeb2b8,.3,.35),150,180,-390,mon);B(300,14,230,std(0xaeb2b8,.3,.35),150,7,-380,mon);
-function lenovo(x,ry){const g=new T.Group();g.position.set(x,0,-300);g.rotation.y=ry;mon.add(g);
-  B(614,365,16,std(0x111214,.3,.5),0,380,0,g);const s=new T.Mesh(new T.PlaneGeometry(598,336),scrM);s.position.set(0,384,9.2);g.add(s);
-  B(70,300,30,std(0x1a1b1e,.6,.4),0,160,-50,g);B(240,12,200,std(0x1a1b1e,.6,.4),0,6,-40,g)}
-lenovo(-560,.4);lenovo(860,-.4);
-tag(mon,'mon');
-
 // ---------- state + views
-const st={desk:false,glass:true,panel:true,rgb:true,spin:false,sel:null};
+const st={glass:true,panel:true,rgb:true,spin:false,sel:null};
 const CC=V(0,236,0);
 const VIEWS={iso:[760,520,980],front:[0,260,1350],left:[1350,260,0],right:[-1350,260,0],back:[0,260,-1350],top:[1,1450,1]};
 let tw=null,show=null;
@@ -282,17 +252,11 @@ function resize(){const w=stage.clientWidth,h=stage.clientHeight,pr=R.getPixelRa
 const ro=new ResizeObserver(resize);ro.observe(stage);resize();
 {const c0=caseC();ctl.target.copy(c0);cam.position.copy(c0).add(V(...VIEWS.iso))}
 document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
-const BTN={glass:['#bGlass','Glass on','Glass off'],panel:['#bPanel','Back panel on','Back panel off'],rgb:['#bRgb','RGB on','RGB off'],spin:['#bSpin','Turntable','Turntable'],desk:['#bScene','Desk scene','Desk scene']};
+const BTN={glass:['#bGlass','Glass on','Glass off'],panel:['#bPanel','Back panel on','Back panel off'],rgb:['#bRgb','RGB on','RGB off'],spin:['#bSpin','Turntable','Turntable']};
 const APPLY={
   glass:()=>glassMeshes.forEach(m=>m.visible=st.glass),
   panel:()=>panelMeshes.forEach(m=>m.visible=st.panel),
-  rgb:()=>{},spin:()=>{ctl.autoRotate=st.spin},
-  desk:quiet=>{
-    desk.visible=st.desk;studio.visible=!st.desk;key.intensity=(st.desk?.8:1)*PI;deskL.forEach(l=>l.intensity=st.desk?l.userData.i:0);
-    Object.assign(key.shadow.camera,st.desk?{left:-1800,right:1800,top:1400,bottom:-1400}:{left:-700,right:700,top:700,bottom:-700});key.shadow.camera.updateProjectionMatrix();
-    if(st.desk){pc.position.set(-1000,0,-160);pc.rotation.y=Math.PI+.35;if(!quiet)fly(V(-250,1000,3250),V(-200,330,-200),1100)}
-    else{pc.position.set(-9,0,0);pc.rotation.y=Math.PI;if(!quiet)view('iso')}
-  }};
+  rgb:()=>{},spin:()=>{ctl.autoRotate=st.spin}};
 function set(k,v,quiet){st[k]=v;const d=BTN[k],b=$(d[0]);b.setAttribute('aria-pressed',v);b.textContent=v?d[1]:d[2];APPLY[k](quiet)}
 Object.keys(BTN).forEach(k=>$(BTN[k][0]).onclick=()=>set(k,!st[k]));
 $('#exp').oninput=e=>{R.toneMappingExposure=+e.target.value};
@@ -324,7 +288,7 @@ const SND=(()=>{
 })();
 SND.load();
 // ---------- showcase: a looping camera tour cut to that excerpt. Keys are [beat, target x,y,z, azimuth, elevation, distance]; every segment starts on a bar line
-const SEQ=BUILD.showcase.shots.map(q=>({desk:!!q.desk,keys:q.keys.map(k=>k.slice())}));   // build.json: each shot's keys are [beat, target x,y,z, azimuth, elevation, distance]
+const SEQ=BUILD.showcase.shots.map(q=>({keys:q.keys.map(k=>k.slice())}));   // build.json: each shot's keys are [beat, target x,y,z, azimuth, elevation, distance]
 SEQ.forEach(s=>s.keys.forEach(k=>k[0]=OFF+k[0]*BEAT));
 const DROP=16,DROP2=48,FLASH=[[16,4],[24,.5],[32,.5],[40,.6],[48,2.5],[64,.5],[72,.5]];   // beat, strength: a light hit on the drops and on each cut
 const CALL=BUILD.showcase.captions.map(c=>[c.beat,c.until,c.title,c.name,c.spec]);   // build.json: each caption pops on its beat, moved onto the nearest real hit
@@ -336,7 +300,7 @@ const setExp=m=>{R.toneMappingExposure=+$('#exp').value*m};
 function showAt(ts){
   const t=ts%LOOP,b=Math.max(0,(t-OFF)/BEAT),o=[];let si=0;while(si<SEQ.length-1&&t>=SEQ[si+1].keys[0][0])si++;
   const K=SEQ[si].keys,n=K.length-1;
-  if(show.seq!==si){show.seq=si;if(st.desk!==SEQ[si].desk)set('desk',SEQ[si].desk,true)}
+  if(show.seq!==si)show.seq=si;
   let i=0;while(i<n-1&&t>K[i+1][0])i++;
   const h=K[i+1][0]-K[i][0],u=Math.min(1,Math.max(0,(t-K[i][0])/h)),u2=u*u,u3=u2*u;
   for(let c=1;c<7;c++){              // monotone cubic: smooth speed through the keys, no overshoot
@@ -350,7 +314,7 @@ function showAt(ts){
   const kk=reduce?0:envAt(SND.KT,t,9),sn=reduce?0:envAt(SND.ST,t,12);
   if(fin)fin.fade.value=Math.min(sm(0,1,b),sm(0,1,NB-b),b<DROP?1-sm(DROP-1.4,DROP-.4,b):1,b<DROP2?1-.75*sm(DROP2-1.6,DROP2-.3,b):1);
   setExp(1+fl+.06*sn);beatK=.55*kk+.5*Math.min(1,fl);
-  rgbK=SEQ[si].desk?1:sm(1,5,b);                            // the RGB powers on at the top of every loop
+  rgbK=sm(1,5,b);   // the RGB powers on at the top of every loop
   const x=b-40,on=x>=0&&x<8;sweep.ph=on?(Math.floor(x)+sm(0,.35,x%1))/8:0;sweep.amp=on?Math.sin(Math.PI*x/8):0; // bars 11-12: the hue steps round the wheel, one step a beat
   const ci=CALL.findIndex(c=>t>=c[0]&&t<c[1]);
   if(ci!==coI){coI=ci;if(ci<0)co.classList.remove('on');else{const c=CALL[ci];co.children[0].textContent=c[2];co.children[1].textContent=c[3];co.children[2].textContent=c[4];co.classList.add('on')}}
@@ -367,7 +331,7 @@ $('#bSnd').onclick=()=>setSnd(!snd.on);$('#vol').oninput=e=>{snd.vol=+e.target.v
 const exitEv=e=>{if(e.repeat)return;if(e.type==='keydown'&&e.key.toLowerCase()==='m'){setSnd(!snd.on);return}stopShow()};
 function startShow(record){
   if(show)return;if(st.sel)select(st.sel);record=record===true;
-  show={seq:-1,armed:0,rec:record,saved:{desk:st.desk,glass:st.glass,panel:st.panel,rgb:st.rgb,spin:st.spin,p:cam.position.clone(),t:ctl.target.clone()}};
+  show={seq:-1,armed:0,rec:record,saved:{glass:st.glass,panel:st.panel,rgb:st.rgb,spin:st.spin,p:cam.position.clone(),t:ctl.target.clone()}};
   tw=null;['glass','panel','rgb'].forEach(k=>{if(!st[k])set(k,true)});if(st.spin)set('spin',false);
   ctl.enabled=false;tip.style.display='none';app.classList.add('show');
   const ex=$('#exit');ex.textContent=record?'● Recording one loop ('+Math.round(LOOP)+' s) · click or press a key to cancel':'Click or press any key to exit · M mutes';ex.classList.add('on');
@@ -388,7 +352,7 @@ function stopShow(){
   if(rec){try{rec.mr.stop()}catch(e){}rec=null}
   if(au){const a=au;au=null;clearInterval(a.timer);try{a.vol.gain.setTargetAtTime(0,a.ctx.currentTime,.012)}catch(e){}setTimeout(()=>a.ctx.close().catch(()=>{}),300)}
   app.classList.remove('show');co.classList.remove('on');$('#exit').classList.remove('on');coI=-1;if(fin)fin.fade.value=1;setExp(1);beatK=0;sweep.ph=sweep.amp=0;MAT.glass.opacity=.13;MAT.glass.envMapIntensity=1.5;
-  ['desk','glass','panel','rgb','spin'].forEach(k=>{if(st[k]!==s[k])set(k,s[k],true)});
+  ['glass','panel','rgb','spin'].forEach(k=>{if(st[k]!==s[k])set(k,s[k],true)});
   cam.position.copy(s.p);ctl.target.copy(s.t);ctl.enabled=true;
 }
 // ---------- record: one loop to a video file. The WebGL frame and the callout are copied to a 2D canvas, which is captured with the master bus
@@ -430,14 +394,13 @@ function select(id){
   const again=st.sel===id;clearSel();st.sel=again?null:id;
   document.querySelectorAll('.part').forEach(b=>b.setAttribute('aria-pressed',!again&&b.dataset.p===id));
   if(again)return;
-  if(id==='mon'&&!st.desk)$('#bScene').click();
-  if(!['case','mon','psu','hdd'].includes(id)&&st.glass)$('#bGlass').click();
+  if(!['case','psu','hdd'].includes(id)&&st.glass)$('#bGlass').click();
   if(['psu','hdd'].includes(id)&&st.panel)$('#bPanel').click();
   const bb=new T.Box3();
   reg[id].forEach(m=>{if(id!=='case'&&m.material&&m.material.emissive&&!m.isInstancedMesh){m.userData.orig=m.material;m.material=m.material.clone();m.material.emissive=hi.clone();m.material.emissiveIntensity=.12}
     if(m.isInstancedMesh){m.geometry.computeBoundingBox();const b=new T.Box3(),q=new T.Matrix4();for(let i=0;i<m.count;i++){m.getMatrixAt(i,q);bb.union(b.copy(m.geometry.boundingBox).applyMatrix4(q.premultiply(m.matrixWorld)))}}else bb.expandByObject(m)});
   const c=bb.getCenter(new T.Vector3()),sz=bb.getSize(new T.Vector3()).length(),a=pc.rotation.y-Math.PI;
-  const dir=['psu','hdd'].includes(id)?V(-.88,.3,.38).applyAxisAngle(YU,a):(['case','mon'].includes(id)?cam.position.clone().sub(ctl.target).normalize():V(.88,.3,.38).applyAxisAngle(YU,a));
+  const dir=['psu','hdd'].includes(id)?V(-.88,.3,.38).applyAxisAngle(YU,a):(id==='case'?cam.position.clone().sub(ctl.target).normalize():V(.88,.3,.38).applyAxisAngle(YU,a));
   fly(c.clone().add(dir.multiplyScalar(Math.max(sz*1.7,380))),c);
 }
 document.querySelectorAll('.part').forEach(b=>b.onclick=()=>select(b.dataset.p));
@@ -474,7 +437,7 @@ function loop(now){requestAnimationFrame(loop);
   glowMats.forEach((m,i)=>{const d=m.userData.glow;(d.em?m.emissive:m.color).setHSL(((d.h+Math.sin(t*.6+i)*.04+sweep.ph+sweep.amp*i*.035)%1+1)%1,d.s,d.l).multiplyScalar(d.k*g)});
   glows.forEach((l,i)=>{l.color.setHSL((l.userData.h+sweep.ph+sweep.amp*i*.1)%1,1,.55);l.intensity=GLOWK*rgbK*(1+beatK)});
   dome.position.copy(cam.position);R.shadowMap.needsUpdate=true;
-  if(!st.desk)renderRefl();
+  renderRefl();
   R.render(S,cam);
   if(rec&&show)recFrame(ts)}
 requestAnimationFrame(loop);

@@ -71,12 +71,6 @@
    "name": "10 × Lian Li UNI FAN AL120 V2",
    "spec": "3 top, 3 side, 3 bottom, 1 rear exhaust, L-Connect 3",
    "color": "#2ee6d6"
-  },
-  {
-   "id": "mon",
-   "name": "Samsung Odyssey G7 32\" + 2 × Lenovo T27h-20",
-   "spec": "Desk scene: the displays Windows reports as connected",
-   "color": "#b38cff"
   }
  ],
  "music": {
@@ -104,7 +98,6 @@
   "shots": [
    {
     "note": "bars 1-4: orbit, then up to the glass through the break",
-    "desk": false,
     "keys": [
      [0,0,240,0,25,8,1500],
      [12,0,236,0,66,11,1280],
@@ -113,7 +106,6 @@
    },
    {
     "note": "bar 5, the drop: through the glass to the GPU",
-    "desk": false,
     "keys": [
      [16,8,248,-12,86,13,960],
      [17.5,37,300,-50,100,18,560],
@@ -122,7 +114,6 @@
    },
    {
     "note": "bar 7: cooler",
-    "desk": false,
     "keys": [
      [24,51,205,-100,84,4,640],
      [25,51,205,-100,81,3.5,548],
@@ -131,7 +122,6 @@
    },
    {
     "note": "bar 9: memory",
-    "desk": false,
     "keys": [
      [32,-16,208,-16,19,3,440],
      [33,-16,208,-16,16,3,384],
@@ -140,7 +130,6 @@
    },
    {
     "note": "bar 11: airflow + RGB sweep, into the break",
-    "desk": false,
     "keys": [
      [40,0,228,0,18,6,1050],
      [41.5,0,230,0,26,7.5,1290],
@@ -148,26 +137,24 @@
     ]
    },
    {
-    "note": "bar 13, the second drop: the desk",
-    "desk": true,
+    "note": "bar 13, the second drop: wide orbit across the glass",
     "keys": [
-     [48,100,380,-250,18,13,3400],
-     [64,-200,340,-230,2,9,2800]
+     [48,0,236,0,110,16,1700],
+     [64,0,236,0,40,10,1450]
     ]
    },
    {
-    "note": "bar 17",
-    "desk": true,
+    "note": "bar 17: low angle, push in on the front",
     "keys": [
-     [64,-380,322,-212,-6,8.5,2450],
-     [72,-560,305,-195,-14,8,2050]
+     [64,0,220,0,-20,2,1350],
+     [72,0,225,0,-5,4,1150]
     ]
    },
    {
-    "desk": true,
+    "note": "bar 19: back out to the opening shot, so the loop joins up",
     "keys": [
-     [72,-620,300,-188,-17,7.6,1900],
-     [80,-820,290,-170,-22,7,1550]
+     [72,0,236,0,10,6,1250],
+     [80,0,240,0,25,8,1500]
     ]
    }
   ],
@@ -206,13 +193,6 @@
     "title": "Airflow",
     "name": "10 × Lian Li UNI FAN AL120 V2",
     "spec": "3 top, 3 side, 3 bottom, 1 rear exhaust, L-Connect 3"
-   },
-   {
-    "beat": 49,
-    "until": 78,
-    "title": "The desk",
-    "name": "Samsung Odyssey G7 32\" + 2 × Lenovo T27h-20",
-    "spec": "Curved 32\" in the middle, a 27\" on each side"
    }
   ]
  }
