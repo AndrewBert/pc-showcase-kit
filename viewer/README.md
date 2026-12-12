@@ -20,10 +20,11 @@ Serve the folder to test it (browsers block `fetch` and modules from `file://`):
 
 ## three.js version
 
-**three.js r187** (0.187.0, October 2026), loaded as ES modules from jsdelivr through the import map in `index.html`, with the `examples/jsm` add-ons (OrbitControls, GLTFLoader, UnrealBloomPass, ShaderPass) and three's own meshopt decoder. To move to a newer release, change the version in the import map's two URLs, then run the checks in the skill's step 6.
+**three.js r187** (0.187.0, October 2026), loaded as ES modules from jsdelivr through the import map in `index.html`, with the `examples/jsm` add-ons (OrbitControls, GLTFLoader, UnrealBloomPass, ShaderPass, GTAOPass) and three's own meshopt decoder. To move to a newer release, change the version in the import map's two URLs, then run the checks in the skill's step 6.
 
 How the page uses it:
-- **Post effects** run in the renderer's own HDR chain (`outputBufferType: HalfFloatType` + `renderer.setEffects([...])`): scene with 4x MSAA, bloom, vignette and fade, then tone mapping and sRGB once, in three's output step. No EffectComposer.
+- **Post effects** run in the renderer's own HDR chain (`outputBufferType: HalfFloatType` + `renderer.setEffects([...])`): scene with 4x MSAA, ambient occlusion, bloom, vignette and fade, then tone mapping and sRGB once, in three's output step. No EffectComposer.
+- **Ambient occlusion** (`GTAOPass`) darkens the gaps where parts meet and grounds the case on the floor. It works in mm (radius 250), runs at CSS-pixel resolution (half res on a 2x phone), leaves see-through things that write no depth (the glass, the floor shadows, light halos) out of its depth pass, and turns itself off if the first seconds average under 40 fps. `?ao=off` turns it off, `?ao=on` keeps it on a slow device.
 - **Tone mapping** is ACES (the same curve the r147 page used in its own final pass) plus a 1/255 dither so the dark backdrop doesn't band, set as three's `CustomToneMapping`. The Exposure slider is `renderer.toneMappingExposure`.
 - **Light units** are physical (three removed the old ones in r165): directional and hemisphere lights are the old values × π, point lights fall off as 1/distance.
 - **Turntable** speed is frame-rate independent (`controls.update(dt)`), so it spins the same on a 120 Hz phone.
