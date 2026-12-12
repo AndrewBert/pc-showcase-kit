@@ -23,7 +23,7 @@ Use the strongest model you have for the 3D steps. This kit was built with **Fab
 
 The agent follows [`.claude/skills/pc-showcase/SKILL.md`](.claude/skills/pc-showcase/SKILL.md). Other agents start from [`AGENTS.md`](AGENTS.md), which points to the same file.
 
-It asks before it downloads anything, and it asks you for the parts Windows can't see: the case, the power supply and the CPU cooler.
+The agent scans your PC itself first: board, CPU, GPU, RAM kit, drives, monitors, and any AIO cooler, fan or RGB hub, or power supply that talks over USB. It saves the result to `build/parts.json`, which stays on your machine. Then it asks you only for what the scan couldn't find, usually the case and the power supply. A photo of your PC with the lights on answers most of those questions at once. It asks before it downloads anything.
 
 The case conversion needs internet the first time: pip downloads cascadio and trimesh, and `npx` downloads gltfpack.
 
@@ -43,7 +43,7 @@ python3 -m venv .venv
 .claude/skills/pc-showcase/SKILL.md   the agent's step-by-step instructions
 AGENTS.md, CLAUDE.md                  pointers to the skill for any agent
 scripts/
-  detect_parts.ps1                    reads the parts list from Windows (read-only)
+  detect_parts.ps1                    scans the parts Windows can see, writes build/parts.json (read-only, no admin)
   convert_case.py                     STEP -> GLB (cascadio), drops screws, groups materials (trimesh), compresses (gltfpack)
   inspect_case.py                     lists case parts with size and position, to find mounting points
   requirements.txt                    cascadio, trimesh, numpy (tested version ranges)

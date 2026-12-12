@@ -11,17 +11,37 @@ The repo's starting point is `viewer/` (the page, `build.json` for the build's d
 
 ## 1. Read the parts list
 
-Run `scripts/detect_parts.ps1` in PowerShell:
+**You run the scan yourself, first, before you ask the user anything.** Do not ask the user to open PowerShell, run a command, copy output, open System Information or click through any app. Do not drive app windows with computer use for this step: some of them (CPU-Z among them) don't respond to it. Everything below runs from your own shell.
+
+Run the scan script with your shell tool. From Git Bash (Claude Code's shell on Windows), use forward slashes:
 
 ```
-powershell -ExecutionPolicy Bypass -File scripts\detect_parts.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/detect_parts.ps1
 ```
 
-It reads the board, CPU, GPU, RAM, drives and monitors, plus fan and RGB software (iCUE, L-Connect, FanControl, SignalRGB). Windows cannot see the **case**, the **power supply** or the **CPU cooler**, and usually not the fan models. Ask the user for those, one question at a time. Also ask:
-- the case colour and whether it uses a reversed or standard layout
-- where each fan group sits (top, side, bottom, rear) and how many
+From PowerShell: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\detect_parts.ps1`
 
-For the GPU, the PCI `SUBSYS` vendor id tells you the board partner (for example PNY, ASUS, MSI). Look up that exact card's length, height, slot count and fan count on the maker's spec page.
+It needs no admin rights and changes nothing. It prints a short summary and writes everything to `build/parts.json` (git ignores `build/`). Read that file. It has:
+- `board`, `cpu`, `ram` (with each stick's `partNumber`, the exact kit model), `gpu` (with `boardPartner`, the card's maker, and `vramGB`), `drives`, `monitors` (model and approximate size)
+- `usb`: devices inside the case that talk over USB. AIO coolers, fan and RGB hubs and "digital" power supplies (Corsair HXi, RMi and AXi, NZXT E series) show up here. `busName` is the name the device reports about itself and is often the exact model. Entries flagged `looksLikePsu` or `likelyCoolingOrRgb` are the ones to read first.
+- `software` and `settingsFiles`: installed fan and RGB apps and their settings files on disk. Read the small settings files (JSON, XML, INI) for fan counts, fan names and lighting colours.
+- `fanControl`: fan names from FanControl, which people often name by position.
+- `maybePrebuilt` and `system`: for a prebuilt PC, the system model often names the case.
+- `tools`: CPU-Z or OpenRGB if they are already installed.
+- `stillNeeded`: the parts the scan could not find. This is your list of questions.
+
+Look up each part you found on its maker's spec page: the GPU's length, height, slot count and fan count (use `boardPartner` plus the name); the RAM kit's height and whether it has RGB (search the `partNumber`); the AIO's radiator size.
+
+### Filling the gaps
+
+Work through `stillNeeded` in this order. Stop for a part as soon as you have it.
+
+1. **Settings files.** For RGB colours, fans and the cooler, read the files in `settingsFiles` first.
+2. **OpenRGB, if installed** (`tools.openrgb`): `"<path>" --noautoconnect --list-devices` lists the RGB devices it can see. It may ask for admin rights; if Windows shows a prompt, tell the user it is OpenRGB reading their devices.
+3. **CPU-Z, only for a blank RAM part number or a blank board name.** If it is installed (`tools.cpuz`), run it in its no-window report mode: `"<path>" -txt=<full path>\build\cpuz` writes a text report (look for `cpuz.txt` there, or in CPU-Z's own folder). It needs admin rights, so Windows shows the user one prompt to allow. If CPU-Z is not installed, ask before you download the zip from cpuid.com. Don't use HWiNFO for this: its command-line reports need the paid Pro version.
+4. **One photo.** Ask once for a photo of the PC with the glass side facing the camera and the lights on. One photo answers the case, case colour, layout, cooler, fan count and positions, and RGB colours together. Do this before you ask about those parts one by one.
+5. **The power supply.** Windows can't see most power supplies. Ask once: "Which power supply do you have?" If they don't know, offer two easy ways: you can search their email for the order confirmation, if you can read their mail and they say yes; or they can send a photo of the label on the side of the power supply.
+6. **Ask what is left**, one question at a time, with likely answers to pick from where you can (for example "Is the cooler an AIO or an air cooler?").
 
 ## 2. Find the case maker's CAD file
 
@@ -97,3 +117,7 @@ The kit ships with no song. If the user wants music, they pick a track they have
 - **CAD part names are the only clue** to what each part is. Read them and map them by hand.
 - **iPhone silent switch mutes web audio.** Set the audio session to playback and loop a silent clip before the music starts. The page already does this.
 - **Page downloads are blocked in artifacts.** The Record button needs the artifact downloads permission there.
+
+## Lessons from the first outside test
+
+- **The parts step took most of a 30-minute run.** The agent asked the user to do steps by hand, fell back to System Information, had the user install CPU-Z and click its tabs (computer use couldn't drive that window), and searched email for the power supply. The scan now writes `build/parts.json` and lists what is still missing, and step 1 gives one fallback order. Run the scan yourself and read the file before you ask anything.
