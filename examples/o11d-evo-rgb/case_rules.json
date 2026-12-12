@@ -1,0 +1,17 @@
+{
+  "_note": "Part-name rules for the Lian Li O11 Dynamic EVO RGB STEP file, taken from the original build. Lian Li calls the glass BL / C-BL and the LED strips LED-TRIP*.",
+  "rules": [
+    {"match": "^(BL|C-BL)$", "group": "glass"},
+    {"match": "^RIGHT-COVER$", "group": "panel"},
+    {"match": "^(LED-TRIP|LENS)", "group": "led"},
+    {"match": "COPPER|RIVET|SCREW|MAGNET", "group": "drop"},
+    {"match": "RUBBER", "group": "rubber"},
+    {"match": "^(FRONT-AL|TOP-AL|O11D-FRONT|COVER1|COVER2|TG-SIDE-METAL|FRONT-GLASS-KT|FOOT|MANIFOLD_SOLID_BREP_1|POWER-BUTTON)", "group": "alu"},
+    {"match": "MESH", "group": "mesh"}
+  ],
+  "default": "steel",
+  "min_mm": 20,
+  "keep_small": ["^POWER"],
+  "never_drop_groups": ["glass", "led", "panel"],
+  "under_below_mm": -1
+}

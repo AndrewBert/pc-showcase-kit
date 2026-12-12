@@ -1,0 +1,17 @@
+# Case maker CAD files and everything made from them stay on your machine.
+*.stp
+*.step
+*.STEP
+*.STP
+*.zip
+*.glb
+case.b64.txt
+build/
+# Music: bring your own.
+song.mp3
+song.b64.txt
+*.mp3
+# Python env
+.venv/
+cadenv/
+__pycache__/

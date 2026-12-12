@@ -1,0 +1,768 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My PC in 3D</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a proud build shown off
+   IDEA a product configurator turntable: the real case on a dark studio floor, specs rail beside it
+   PICTURE the case from Lian Li's CAD in WebGL with glass, reflections, bloom and spinning lit fans
+   COLOUR studio black #0b0c0f in both themes, steel #e6eaee text, ARGB cyan #2ee6d6 accent, red #ff4d5e for selection
+   TYPE Inter Tight 700 display + Inter text
+   LAYOUT laptop: viewer 1fr, parts rail 350px; phone: title, viewer 62svh, controls, parts list */
+:root{color-scheme:dark;--bg:#0b0c0f;--panel:#121418;--line:#23272e;--ink:#e6eaee;--mute:#98a2ad;--acc:#2ee6d6;--sel:#ff4d5e}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.app{display:grid;grid-template-columns:minmax(0,1fr) 350px;grid-template-rows:auto minmax(0,1fr);height:100%}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 24px;padding:16px max(2vw,16px) 12px;border-bottom:1px solid var(--line)}
+h1{font:700 clamp(26px,3vw,36px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em;margin:0}
+.sub{color:var(--mute);font-size:14px;margin:4px 0 0}
+.views{display:flex;flex-wrap:wrap;gap:6px}
+button{font:500 14px Inter,sans-serif;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px;cursor:pointer}
+button:hover{border-color:#3a424c}
+button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button[aria-pressed=true]{background:#0f2b2a;border-color:var(--acc);color:#c8fffa}
+.stage{position:relative;min-height:340px;background:#07080a}
+#c{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+.tools{position:absolute;left:12px;right:12px;bottom:12px;display:flex;flex-wrap:wrap;gap:6px;pointer-events:none}
+.tools>*{pointer-events:auto;background:#121418e6}
+.tip{position:absolute;pointer-events:none;background:#000c;border:1px solid var(--line);border-radius:6px;padding:4px 8px;font-size:13px;white-space:nowrap;transform:translate(12px,12px);display:none}
+.load{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);color:var(--mute);font-size:14px;background:#000a;padding:8px 14px;border-radius:8px}
+.hint{position:absolute;top:10px;left:12px;color:var(--mute);font-size:13px}
+aside{border-left:1px solid var(--line);overflow-y:auto;padding:14px 16px 24px;background:var(--panel)}
+aside h2{font:600 15px Inter,sans-serif;margin:6px 0 8px}
+.part{display:grid;grid-template-columns:12px minmax(0,1fr);gap:4px 10px;width:100%;text-align:left;padding:10px;margin:0 0 6px;height:auto;border-radius:10px;background:transparent}
+.part .dot{width:10px;height:10px;border-radius:50%;margin-top:6px;background:var(--c)}
+.part b{font-weight:600;font-size:15px;display:block}
+.part span{display:block;color:var(--mute);font-size:13px}
+.part[aria-pressed=true]{background:#2a1418;border-color:var(--sel)}
+.note{color:var(--mute);font-size:13px;margin:14px 0 0;line-height:1.45}
+.exp{display:flex;align-items:center;gap:8px;font:500 14px Inter,sans-serif;color:var(--ink);border:1px solid var(--line);border-radius:8px;min-height:40px;padding:0 12px}
+.exp input{width:110px;accent-color:var(--acc)}
+#bShow{border-color:var(--acc);color:#c8fffa}
+#bRec{color:#ff8a96}
+.credit{align-self:center;font-size:12px;color:var(--mute);padding:5px 9px;border-radius:8px}
+.co{position:absolute;left:clamp(20px,5vw,80px);bottom:clamp(28px,9vh,96px);max-width:min(84%,720px);pointer-events:none;opacity:0;transform:translateY(12px) scale(.97);transform-origin:0 100%;transition:opacity .14s ease-out,transform .28s cubic-bezier(.2,1.5,.4,1);text-shadow:0 2px 18px #000c}
+.co.on{opacity:1;transform:none}
+.co i{display:block;font:600 13px Inter,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:var(--acc);margin:0 0 10px}
+.co i::before{content:"";display:inline-block;width:34px;height:2px;background:var(--acc);vertical-align:middle;margin-right:12px}
+.co b{display:block;font:700 clamp(26px,3.6vw,52px)/1.05 "Inter Tight",Inter,sans-serif;letter-spacing:-.02em}
+.co span{display:block;color:#c3cad2;font-size:clamp(14px,1.4vw,20px);margin-top:8px}
+.exit{position:absolute;top:16px;right:18px;color:var(--mute);font-size:13px;pointer-events:none;opacity:0;transition:opacity .6s}
+.app.show header,.app.show aside,.app.show .tools,.app.show .hint,.app.show .tip{display:none}
+.app.show .stage{position:fixed;inset:0;z-index:10}
+.app.show #c{cursor:none}
+.app.show .exit.on{opacity:1}
+@media(max-width:820px){.app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto 62svh auto;height:auto}aside{border-left:0;border-top:1px solid var(--line);overflow:visible}html,body{height:auto}}
+</style>
+</head>
+<body>
+<div class="app">
+<header>
+  <div>
+    <h1>My PC in 3D</h1>
+    <p class="sub">Lian Li O11 Dynamic EVO RGB, black, reversed layout · Ryzen 7 7800X3D · RTX 4080 SUPER</p>
+  </div>
+  <div class="views" role="group" aria-label="Camera views">
+    <button data-v="iso">Three-quarter</button><button data-v="front">Front</button><button data-v="left">Glass side</button><button data-v="right">Back panel side</button><button data-v="back">Rear</button><button data-v="top">Top</button>
+  </div>
+</header>
+<div class="stage" id="stage">
+  <canvas id="c" aria-label="3D model of the PC. Drag to rotate, scroll or pinch to zoom."></canvas>
+  <div class="load" id="load">Loading 3D engine…</div>
+  <div class="hint">Drag to rotate · scroll or pinch to zoom · right-drag to pan</div>
+  <div class="tip" id="tip"></div>
+  <div class="co" id="co" aria-live="polite"><i></i><b></b><span></span></div>
+  <div class="exit" id="exit">Click or press any key to exit</div>
+  <div class="tools">
+    <button id="bScene" aria-pressed="false">Desk scene</button>
+    <button id="bGlass" aria-pressed="true">Glass on</button>
+    <button id="bPanel" aria-pressed="true">Back panel on</button>
+    <button id="bRgb" aria-pressed="true">RGB on</button>
+    <button id="bSpin" aria-pressed="false">Turntable</button>
+    <label class="exp">Exposure <input type="range" id="exp" min="0.5" max="2" step="0.05" value="1" aria-label="Exposure"></label>
+    <button id="bShow">▶ Showcase</button>
+    <button id="bRec" title="Plays one showcase loop and saves it as a video with the music">● Record</button>
+    <button id="bSnd" aria-pressed="true">Sound on</button>
+    <label class="exp">Volume <input type="range" id="vol" min="0" max="1" step="0.05" value="0.8" aria-label="Music volume"></label>
+    <span class="credit" id="credit"></span>
+  </div>
+</div>
+<aside>
+  <h2>What's inside</h2>
+  <div id="parts"></div>
+  <p class="note">The case is Lian Li's own CAD model (O11D EVO RGB STEP file), flipped upside down the way the EVO mounts in reversed mode, so the graphics card's lettering reads upside down as it does in person. The parts inside are modelled to their makers' published sizes and placed on the case's real standoffs and fan brackets. Tap a part to find it.</p>
+</aside>
+</div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/CopyShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/shaders/LuminosityHighPassShader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/EffectComposer.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/RenderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/ShaderPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/postprocessing/UnrealBloomPass.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/meshoptimizer@0.21.0/meshopt_decoder.js"></script>
+<script>
+{
+const PARTS=[
+ {id:'case',name:'Lian Li O11 Dynamic EVO RGB',spec:'Black, reversed layout, front + side tempered glass, 2 ARGB edge strips',c:'#8a96a3'},
+ {id:'mb',name:'MSI B650 GAMING PLUS WIFI',spec:'ATX, AM5, BIOS 1.90',c:'#5b6670'},
+ {id:'cpu',name:'AMD Ryzen 7 7800X3D',spec:'8 cores / 16 threads, under the cooler',c:'#f08a24'},
+ {id:'cool',name:'Thermalright Phantom Spirit 120 SE ARGB',spec:'Dual-tower air cooler, two 120 mm ARGB fans',c:'#c9d1d9'},
+ {id:'ram',name:'G.SKILL Flare X5 2 × 16 GB',spec:'DDR5-6000 CL30 (F5-6000J3038F16G), slots A2 + B2',c:'#9aa4ad'},
+ {id:'gpu',name:'PNY GeForce RTX 4080 SUPER VERTO OC',spec:'16 GB, triple fan, top PCIe x16 slot',c:'#76b900'},
+ {id:'ssd',name:'Samsung 990 PRO 2 TB',spec:'NVMe M.2 with heatsink',c:'#4f8cff'},
+ {id:'hdd',name:'WD Blue 4 TB (WD40EZRZ)',spec:'3.5" SATA hard drive, rear chamber cage',c:'#3d7ee0'},
+ {id:'psu',name:'Corsair RM850e',spec:'850 W, fully modular, rear chamber',c:'#e8c547'},
+ {id:'fans',name:'10 × Lian Li UNI FAN AL120 V2',spec:'3 top, 3 side, 3 bottom, 1 rear exhaust, L-Connect 3',c:'#2ee6d6'},
+ {id:'mon',name:'Samsung Odyssey G7 32" + 2 × Lenovo T27h-20',spec:'Desk scene: the displays Windows reports as connected',c:'#b38cff'}
+];
+const $=s=>document.querySelector(s);
+const cv=$('#c'),stage=$('#stage'),tip=$('#tip'),load=$('#load');
+$('#parts').innerHTML=PARTS.map(p=>`<button class="part" data-p="${p.id}" aria-pressed="false" style="--c:${p.c}"><i class="dot"></i><div><b>${p.name}</b><span>${p.spec}</span></div></button>`).join('');
+if(!window.THREE||!THREE.GLTFLoader||!THREE.OrbitControls){load.textContent='The 3D engine did not load. Reload to try again.';}
+else{
+const T=THREE,V=(x,y,z)=>new T.Vector3(x,y,z);
+if(T.ColorManagement)T.ColorManagement.legacyMode=false;
+const R=new T.WebGLRenderer({canvas:cv,antialias:true,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio,2));
+R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1;
+R.shadowMap.enabled=true;R.shadowMap.type=T.PCFShadowMap;R.shadowMap.autoUpdate=false;R.setClearColor(0x000000,0);
+const S=new T.Scene(),DEG=Math.PI/180;
+// studio environment: a dark room with softboxes, so black metal and glass pick up long highlights
+function studioEnv(){
+  const e=new T.Scene(),bm=(c,k)=>new T.MeshBasicMaterial({color:new T.Color(c).multiplyScalar(k),side:T.DoubleSide});
+  e.add(new T.Mesh(new T.BoxGeometry(60,60,60),new T.MeshBasicMaterial({color:new T.Color(.03,.032,.038),side:T.BackSide})));
+  const fl=new T.Mesh(new T.PlaneGeometry(60,60),bm(0xffffff,.09));fl.rotation.x=-Math.PI/2;fl.position.y=-7;e.add(fl);
+  const box=(az,el,w,h,c,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),bm(c,k)),A=az*DEG,E=el*DEG;m.position.set(Math.sin(A)*Math.cos(E)*14,Math.sin(E)*14,Math.cos(A)*Math.cos(E)*14);m.lookAt(0,0,0);e.add(m)};
+  box(200,66,11,8,0xffffff,2.6);     // overhead softbox, set back so a straight top view still reads black
+  box(42,34,7,11,0xfff1e0,6);        // key, front right
+  box(-62,14,9,9,0xcfe0ff,1.6);      // fill, front left
+  box(214,22,2,14,0xbfe0ff,5);    // rim strip, back left
+  box(136,10,1,18,0xffffff,5);    // rim strip, back right (streaks across the side glass)
+  box(-150,34,5,6,0xdde8ff,1.5);       // back kicker
+  box(-8,16,16,9,0xffffff,.7);       // broad front fill, a soft sheen on the flat front faces
+  return e;
+}
+const pm=new T.PMREMGenerator(R);S.environment=pm.fromScene(studioEnv(),.025).texture;
+const cam=new T.PerspectiveCamera(32,1,10,60000);
+const ctl=new T.OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=200;ctl.maxDistance=9000;ctl.autoRotateSpeed=1.4;
+// post: HDR render -> bloom -> vignette + ACES + sRGB + dither (materials stay linear, tone mapping happens once, here)
+let comp=null,fin=null;
+try{
+  const rt=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType,samples:4});
+  comp=new T.EffectComposer(R,rt);
+  comp.addPass(new T.RenderPass(S,cam));
+  comp.addPass(new T.UnrealBloomPass(new T.Vector2(4,4),.5,.55,1.1));
+  const fp=new T.ShaderPass({uniforms:{tDiffuse:{value:null},exposure:{value:1},fade:{value:1},vig:{value:.42}},
+   vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+   fragmentShader:`uniform sampler2D tDiffuse;uniform float exposure,fade,vig;varying vec2 vUv;
+   vec3 fit(vec3 v){vec3 a=v*(v+.0245786)-.000090537;vec3 b=v*(.983729*v+.4329510)+.238081;return a/b;}
+   float hash(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
+   void main(){vec3 c=texture2D(tDiffuse,vUv).rgb*exposure/.6;vec2 q=vUv-.5;c*=1.-vig*smoothstep(.12,.62,dot(q,q));
+    c=mat3(.59719,.07600,.02840,.35458,.90834,.13383,.04823,.01566,.83777)*c;c=fit(c);
+    c=clamp(mat3(1.60475,-.10208,-.00327,-.53108,1.10813,-.07276,-.07367,-.00605,1.07602)*c,0.,1.);
+    c=mix(c*12.92,1.055*pow(c,vec3(1./2.4))-.055,step(.0031308,c));
+    gl_FragColor=vec4(c*fade+(hash(gl_FragCoord.xy)-.5)/255.,1.);}`});
+  comp.addPass(fp);fin=fp.uniforms;R.toneMapping=T.NoToneMapping;
+}catch(e){comp=null;fin=null}
+// lights: warm key with soft shadows, cool fill, two rims for the edges
+S.add(new T.HemisphereLight(0xdfe8ff,0x15171b,.18));
+const key=new T.DirectionalLight(0xfff1e2,1.0);key.position.set(700,2000,1000);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.bias=-.0004;key.shadow.normalBias=1.5;key.shadow.radius=6;
+Object.assign(key.shadow.camera,{left:-700,right:700,top:700,bottom:-700,near:200,far:5000});S.add(key);S.add(key.target);
+const rim=new T.DirectionalLight(0x9fd0ff,.5);rim.position.set(-1400,2300,-1300);S.add(rim);
+const rim2=new T.DirectionalLight(0xffe2c4,.4);rim2.position.set(1300,2100,-1500);S.add(rim2);
+const fill=new T.DirectionalLight(0xbcd0ff,.35);fill.position.set(-1300,500,1200);S.add(fill);
+
+// ---------- helpers
+const reg={};PARTS.forEach(p=>reg[p.id]=[]);
+function tag(o,part){o.traverse(m=>{if(m.isMesh){m.userData.part=part;reg[part].push(m);m.castShadow=true;m.receiveShadow=true}});return o}
+const std=(c,m,r,o)=>new T.MeshStandardMaterial(Object.assign({color:c,metalness:m,roughness:r},o||{}));
+function B(w,h,d,mat,x,y,z,par){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);par.add(m);return m}
+function orient(m,X,Y){const Z=X.clone().cross(Y);m.quaternion.setFromRotationMatrix(new T.Matrix4().makeBasis(X,Y,Z));return m}
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new T.CanvasTexture(c);t.encoding=T.sRGBEncoding;t.anisotropy=4;return t}
+function label(text,w,h,font,col,bg){return canvasTex(w,h,(g)=>{if(bg){g.fillStyle=bg;g.fillRect(0,0,w,h)}g.fillStyle=col;g.font=font;g.textAlign='center';g.textBaseline='middle';g.fillText(text,w/2,h/2)})}
+function sign(tex,w,h,par,pos,X,Y,bright){const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({map:tex,transparent:true,color:new T.Color(bright||1,bright||1,bright||1)}));m.position.copy(pos);orient(m,X,Y);par.add(m);return m}
+const glowMats=[];
+function glow(h,s,l,k,m){const em=!!m;m=m||new T.MeshBasicMaterial({color:new T.Color().setHSL(h,s,l).multiplyScalar(k)});m.userData.glow={h,s,l,k,em};glowMats.push(m);return m}   // pass a lit material to drive its emissive instead
+const blackAlu=new T.MeshPhysicalMaterial({color:0x25272c,metalness:.9,roughness:.36,clearcoat:.35,clearcoatRoughness:.3,envMapIntensity:1.15});
+const blackPlas=std(0x0c0d0f,.1,.55);
+const satin=std(0xc9ccd1,1,.33);
+const ZN=V(0,0,-1),YU=V(0,1,0);
+
+// ---------- world groups: pc (whole computer), cad (case + parts, flipped for reversed mode)
+const pc=new T.Group();S.add(pc);
+const cad=new T.Group();pc.add(cad);cad.rotation.z=Math.PI;cad.position.y=471;   // upside down, as the EVO mounts in reversed mode
+pc.rotation.y=Math.PI;pc.position.x=-9;                                             // front faces the viewer, glass on the right
+const under=new T.Group();under.scale.x=-1;under.position.y=18;pc.add(under);        // feet + I/O module stay at the bottom
+// ---------- studio: gradient backdrop, glossy floor with a blurred mirror reflection, soft shadows
+const HZ=new T.Color(.016,.018,.023),ZEN=new T.Color(.0025,.003,.004),POOL=new T.Color(.05,.055,.068);
+const dome=new T.Mesh(new T.SphereGeometry(30000,32,16),new T.ShaderMaterial({side:T.BackSide,depthWrite:false,uniforms:{hz:{value:HZ},zn:{value:ZEN}},
+  vertexShader:'varying vec3 d;void main(){d=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
+  fragmentShader:'uniform vec3 hz,zn;varying vec3 d;void main(){float y=normalize(d).y;gl_FragColor=vec4(mix(hz,zn,smoothstep(0.,.5,y)),1.);}'}));
+dome.renderOrder=-2;dome.frustumCulled=false;S.add(dome);
+const studio=new T.Group();S.add(studio);
+const rRT=new T.WebGLRenderTarget(4,4,{type:T.HalfFloatType}),vcam=new T.PerspectiveCamera(),texM=new T.Matrix4();
+const floor=new T.Mesh(new T.CircleGeometry(26000,64),new T.ShaderMaterial({uniforms:{tR:{value:rRT.texture},texM:{value:texM},hz:{value:HZ},pool:{value:POOL},k:{value:.5}},
+  vertexShader:'uniform mat4 texM;varying vec4 vR;varying vec3 vW;void main(){vec4 w=modelMatrix*vec4(position,1.);vW=w.xyz;vR=texM*w;gl_Position=projectionMatrix*viewMatrix*w;}',
+  fragmentShader:`uniform sampler2D tR;uniform vec3 hz,pool;uniform float k;varying vec4 vR;varying vec3 vW;
+  void main(){float r=length(vW.xz);vec3 base=mix(pool,hz,smoothstep(120.,2400.,r));
+   vec2 uv=vR.xy/vR.w;vec4 rf=vec4(0.);float a=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)*6.283;
+   for(int i=0;i<14;i++){float fi=float(i)+.5,rr=sqrt(fi/14.)*.011;a+=2.39996;rf+=texture2D(tR,uv+vec2(cos(a),sin(a)*1.7)*rr);}rf/=14.;
+   vec3 v=normalize(cameraPosition-vW);float fr=mix(.45,1.,pow(1.-clamp(v.y,0.,1.),3.))*(1.-smoothstep(500.,2000.,r));
+   gl_FragColor=vec4(base*(1.-.6*rf.a*fr)+rf.rgb*k*fr,1.);}`}));
+floor.rotation.x=-Math.PI/2;studio.add(floor);
+const shFloor=new T.Mesh(new T.PlaneGeometry(3000,3000),new T.ShadowMaterial({opacity:.34,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
+shFloor.rotation.x=-Math.PI/2;shFloor.position.y=.3;shFloor.receiveShadow=true;studio.add(shFloor);
+const blob=new T.Mesh(new T.PlaneGeometry(620,860),new T.MeshBasicMaterial({transparent:true,depthWrite:false,opacity:.85,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,
+  map:canvasTex(256,256,(g)=>{g.shadowColor='#000';g.shadowBlur=34;g.fillStyle='#000';g.fillRect(70,58,116,140);g.fillRect(70,58,116,140)})}));
+blob.rotation.x=-Math.PI/2;blob.position.set(-9,.6,0);studio.add(blob);
+function renderRefl(){
+  const cp=cam.position;if(cp.y<2)return;
+  const rot=new T.Matrix4().extractRotation(cam.matrixWorld),look=V(0,0,-1).applyMatrix4(rot).add(cp);
+  vcam.position.set(cp.x,-cp.y,cp.z);vcam.up.set(0,1,0).applyMatrix4(rot);vcam.up.y*=-1;vcam.lookAt(look.x,-look.y,look.z);
+  vcam.updateMatrixWorld();vcam.projectionMatrix.copy(cam.projectionMatrix);vcam.projectionMatrixInverse.copy(cam.projectionMatrixInverse);
+  texM.set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1).multiply(vcam.projectionMatrix).multiply(vcam.matrixWorldInverse);
+  studio.visible=false;dome.visible=false;R.setRenderTarget(rRT);R.render(S,vcam);R.setRenderTarget(null);studio.visible=true;dome.visible=true;
+}
+
+// ---------- shared builders for the hand-modelled parts
+const TAU=Math.PI*2;
+function merge(list){let n=0;const gs=list.map(g=>{const q=g.index?g.toNonIndexed():g;n+=q.attributes.position.count;return q});
+  const p=new Float32Array(n*3),nm=new Float32Array(n*3),uv=new Float32Array(n*2);let o=0;
+  gs.forEach(g=>{p.set(g.attributes.position.array,o*3);nm.set(g.attributes.normal.array,o*3);if(g.attributes.uv)uv.set(g.attributes.uv.array,o*2);o+=g.attributes.position.count});
+  const r=new T.BufferGeometry();r.setAttribute('position',new T.BufferAttribute(p,3));r.setAttribute('normal',new T.BufferAttribute(nm,3));r.setAttribute('uv',new T.BufferAttribute(uv,2));return r}
+const bx=(w,h,d,x,y,z,rz)=>{const g=new T.BoxGeometry(w,h,d);if(rz)g.rotateZ(rz);g.translate(x,y,z);return g};
+const cyl=(r,h,x,y,z,ax,seg)=>{const g=new T.CylinderGeometry(r,r,h,seg||20);if(ax==='x')g.rotateZ(Math.PI/2);if(ax==='z')g.rotateX(Math.PI/2);g.translate(x,y,z);return g};
+const M=(geo,mat,par)=>{const m=new T.Mesh(geo,mat);par.add(m);return m};
+const poly=pts=>{const s=new T.Shape();pts.forEach((p,i)=>i?s.lineTo(p[0],p[1]):s.moveTo(p[0],p[1]));s.closePath();return s};
+const hole=(s,x,y,r)=>{const h=new T.Path();h.absarc(x,y,r,0,TAU,true);s.holes.push(h)};
+const basis=(g,X,Y,Z,x,y,z)=>{g.applyMatrix4(new T.Matrix4().makeBasis(X,Y,Z).setPosition(x||0,y||0,z||0));return g};
+
+// ---------- fans
+// blades are swept, twisted surfaces: n blades from the hub (r0) to the tip (r1), chord w0..w1
+function rotorGeo(nb,r0,r1,w0,w1,sweep,zmax){
+  const NR=8,NC=6,pos=[],idx=[];
+  for(let b=0;b<nb;b++){const base=pos.length/3,a0=b*TAU/nb;
+    for(let i=0;i<=NR;i++){const u=i/NR,r=r0+(r1-r0)*u,w=(w0+(w1-w0)*Math.sin(u*Math.PI*.5))*(i===NR?.74:1),mid=a0-sweep*Math.pow(u,1.4),ph=.85-.45*u;
+      for(let j=0;j<=NC;j++){const c=j/NC-.5,a=mid+c*w/r-(i===NR?.05:0);pos.push(r*Math.cos(a),r*Math.sin(a),Math.max(-zmax,Math.min(zmax,c*w*ph))+(1-4*c*c)*1.5*(1-u*.5))}}
+    for(let i=0;i<NR;i++)for(let j=0;j<NC;j++){const p=base+i*(NC+1)+j,q=p+NC+1;idx.push(p,q,p+1,p+1,q,q+1)}}
+  const g=new T.BufferGeometry();g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setIndex(idx);g.computeVertexNormals();return g}
+function sqShape(s,r){const sh=new T.Shape();sh.moveTo(-s+r,-s);sh.lineTo(s-r,-s);sh.quadraticCurveTo(s,-s,s,-s+r);sh.lineTo(s,s-r);sh.quadraticCurveTo(s,s,s-r,s);sh.lineTo(-s+r,s);sh.quadraticCurveTo(-s,s,-s,s-r);sh.lineTo(-s,-s+r);sh.quadraticCurveTo(-s,-s,-s+r,-s);return sh}
+function frameGeo(s,bore,depth,rc){const sh=sqShape(s-1,rc);hole(sh,0,0,bore);[[1,1],[1,-1],[-1,1],[-1,-1]].forEach(c=>hole(sh,c[0]*52.5,c[1]*52.5,2.3));
+  const g=new T.ExtrudeGeometry(sh,{depth:depth-2,bevelEnabled:true,bevelThickness:1,bevelSize:1,bevelSegments:2,curveSegments:40});g.translate(0,0,-(depth-2)/2);return g}
+const backGeo=z=>[cyl(19.5,5,0,0,z,'z',36)].concat([0,1,2,3].map(i=>{const a=i*Math.PI/2+.6;return bx(42,4.5,3,Math.cos(a)*38,Math.sin(a)*38,z-.5,a+.32)}));   // motor mount + four swept struts
+const FG={
+  uniBlade:rotorGeo(9,19,55.5,17,35,.62,6.5),tlBlade:rotorGeo(9,18,56,16,33,.55,7),gpuBlade:rotorGeo(11,15,45.5,11,23,.7,5),
+  hub:new T.CylinderGeometry(19.5,19.5,13,40).rotateX(Math.PI/2),gpuHub:new T.CylinderGeometry(15.5,15.5,11,36).rotateX(Math.PI/2),
+  cap:new T.CircleGeometry(12.5,40),capRing:new T.RingGeometry(12.5,19.5,40),gpuCap:new T.CircleGeometry(15.5,36),
+  uniCore:merge([frameGeo(59,57,22,6)].concat(backGeo(-8.5),[bx(18,2,7,0,60.2,0),bx(5,1.6,4,-22,-60,0),bx(5,1.6,4,22,-60,0)])),
+  uniAlu:merge([bx(112,1,17,0,59.7,0),bx(112,1,17,0,-59.7,0),bx(1,112,17,59.7,0,0),bx(1,112,17,-59.7,0,0)]),
+  uniPins:merge([0,1,2,3,4,5,6].map(i=>bx(1.3,.5,4.4,(i-3)*2.3,61.3,0))),
+  // lighting: a ring round the blades on both faces + a strip along every side edge, front and back
+  uniGlow:merge([new T.TorusGeometry(57.7,1.45,8,96).translate(0,0,11.1),new T.TorusGeometry(57.7,1.45,8,96).translate(0,0,-11.1)].concat(
+    [9.5,-9.5].flatMap(z=>[bx(112,1.1,1.7,0,59.8,z),bx(112,1.1,1.7,0,-59.8,z),bx(1.1,112,1.7,59.8,0,z),bx(1.1,112,1.7,-59.8,0,z)]))),
+  tlFrame:merge([frameGeo(60,57,25,5)].concat(backGeo(-10))),
+  tlPads:merge([[1,1],[1,-1],[-1,1],[-1,-1]].flatMap(c=>[12.6,-12.6].map(z=>bx(13,13,.8,c[0]*52.5,c[1]*52.5,z))))
+};
+const uniBladeM=new T.MeshPhysicalMaterial({color:0x202329,metalness:0,roughness:.3,transparent:true,opacity:.86,clearcoat:.7,clearcoatRoughness:.2,side:T.DoubleSide,emissive:0x000000});
+const tlBladeM=new T.MeshPhysicalMaterial({color:0x8f96a0,metalness:0,roughness:.45,transparent:true,opacity:.55,clearcoat:.3,side:T.DoubleSide,emissive:0x000000});
+const gpuBladeM=new T.MeshPhysicalMaterial({color:0x121316,metalness:.1,roughness:.34,clearcoat:.6,clearcoatRoughness:.25,side:T.DoubleSide});
+glow(.47,1,.5,.05,uniBladeM);glow(.6,1,.55,.1,tlBladeM);          // blades are lit from the hub
+const hubM=std(0x0e0f11,.2,.45),goldM=std(0xd6a94a,1,.3),padM=std(0x3a3d42,0,.9);
+const spinners=[];
+function rotor(blade,bladeM,hubG,par){const rot=new T.Group();par.add(rot);spinners.push(rot);M(blade,bladeM,rot);M(hubG,hubM,rot);return rot}
+const UNI=10,uniIM=[[FG.uniCore,blackPlas],[FG.uniAlu,blackAlu],[FG.uniPins,goldM]].map(([g,m])=>{const im=new T.InstancedMesh(g,m,UNI);im.frustumCulled=false;cad.add(im);return im});let uniN=0;
+function fan(kind){
+  const g=new T.Group();
+  if(kind==='uni'){
+    M(FG.uniGlow,glow(.86,1,.5,1.8),g);
+    const rot=rotor(FG.uniBlade,uniBladeM,FG.hub,g);
+    M(FG.cap,glow(.47,1,.5,2.2),rot).position.z=6.7;M(FG.capRing,hubM,rot).position.z=6.6;
+  }else if(kind==='tl'){
+    M(FG.tlFrame,std(0x101113,.05,.6),g);M(FG.tlPads,padM,g);
+    const rot=rotor(FG.tlBlade,tlBladeM,FG.hub,g);
+    M(FG.cap,glow(.6,1,.55,2.2),rot).position.z=6.7;M(FG.capRing,hubM,rot).position.z=6.6;
+  }else{
+    const rot=rotor(FG.gpuBlade,gpuBladeM,FG.gpuHub,g);
+    M(FG.gpuCap,new T.MeshStandardMaterial({map:hubTex,metalness:.3,roughness:.4}),rot).position.z=5.6;
+  }
+  return g;
+}
+const hubTex=canvasTex(128,128,(g)=>{g.fillStyle='#17181b';g.fillRect(0,0,128,128);g.strokeStyle='#5d636b';g.lineWidth=3;g.beginPath();g.arc(64,64,50,0,7);g.stroke();g.fillStyle='#c9ced4';g.font='800 34px Inter,Arial,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText('PNY',64,66)});
+function putFan(kind,part,x,y,z,axis){const f=fan(kind);f.position.set(x,y,z);if(axis==='y')f.rotation.x=-Math.PI/2;if(axis==='x')f.rotation.y=Math.PI/2;if(axis==='z')f.rotation.y=Math.PI;cad.add(f);tag(f,part);   // z fans: struts on the exhaust (rear) side
+  if(kind==='uni'){f.updateMatrix();uniIM.forEach(im=>im.setMatrixAt(uniN,f.matrix));uniN++}return f}
+[-118,4,126].forEach(z=>{putFan('uni','fans',48.5,30.5,z,'y');putFan('uni','fans',48.5,427.5,z,'y')}); // bottom + top brackets
+[96,217,338].forEach(y=>putFan('uni','fans',-80.5,y,-133.5,'x'));                                  // side bracket
+putFan('uni','fans',70,330,199.5,'z');                                                                // rear exhaust
+uniIM.forEach(im=>{im.instanceMatrix.needsUpdate=true;tag(im,'fans')});
+
+// ---------- motherboard: MSI B650 GAMING PLUS WIFI (CAD standoffs: board plane x=-29, rear edge z=212, top edge y=351)
+const mb=new T.Group();cad.add(mb);
+// silkscreen: drawn in board coordinates (z from the rear edge, y from the top edge)
+const pcbTex=canvasTex(1024,1280,(g,w,h)=>{
+  const X=z=>(212-z)/244*w,Y=y=>(351-y)/305*h,k=w/244;
+  g.fillStyle='#0b0c0e';g.fillRect(0,0,w,h);
+  g.save();g.beginPath();g.rect(X(60),Y(140),X(-32)-X(60),Y(46)-Y(140));g.rect(X(212),Y(351),X(150)-X(212),Y(200)-Y(351));g.clip();   // MSI's diagonal pinstripe areas
+  g.strokeStyle='rgba(150,158,168,.20)';g.lineWidth=2;for(let i=-h;i<w+h;i+=13){g.beginPath();g.moveTo(i,0);g.lineTo(i+h,h);g.stroke()}g.restore();
+  g.strokeStyle='rgba(120,132,145,.13)';g.lineWidth=1.2;let s=7;const rnd=n=>{s=s*16807%2147483647;return s%n};
+  for(let i=0;i<420;i++){let x=rnd(w),y=rnd(h);g.beginPath();g.moveTo(x,y);for(let j=0;j<3;j++){const d=rnd(4),l=12+rnd(60);x+=[l,0,l*.7,-l*.7][d];y+=[0,l,l*.7,l*.7][d];g.lineTo(x,y)}g.stroke()}
+  g.fillStyle='rgba(170,176,184,.2)';for(let i=0;i<420;i++){const x=rnd(w),y=rnd(h);g.fillRect(x,y,2+rnd(5),2+rnd(3))}       // pads and passives
+  g.fillStyle='rgba(215,170,80,.3)';for(let i=0;i<80;i++){g.beginPath();g.arc(rnd(w),rnd(h),1.4,0,7);g.fill()}            // vias
+  const txt=(t,z,y,px,rot)=>{g.save();g.translate(X(z),Y(y));if(rot)g.rotate(rot);g.fillStyle='rgba(228,232,236,.85)';g.font=`600 ${px}px Inter,Arial,sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillText(t,0,0);g.restore()};
+  txt('B650 GAMING PLUS WIFI',95,208,30);txt('PCI_E1',70,198,15);txt('PCI_E3',70,117,15);txt('M2_1',150,240,15);txt('M2_2',150,100,15);txt('DIMMA1  DIMMA2  DIMMB1  DIMMB2',22,190,13);
+  txt('JFP1',5,58,14);txt('JAUD1',190,58,14);txt('CPU_FAN1',60,343,13);txt('ATX_PWR1',-18,236,13,Math.PI/2);txt('SATA',-14,132,13);txt('msi',180,60,44);
+  g.strokeStyle='rgba(228,232,236,.5)';g.lineWidth=2;g.strokeRect(X(124),Y(296),60*k,60*k);                                  // socket outline
+  [[204,345],[204,200],[204,52],[82,345],[60,200],[82,52],[-24,345],[-24,200],[-24,52]].forEach(p=>{g.fillStyle='#9aa0a7';g.beginPath();g.arc(X(p[0]),Y(p[1]),4.2*k,0,7);g.fill();g.fillStyle='#17181b';g.beginPath();g.arc(X(p[0]),Y(p[1]),1.9*k,0,7);g.fill()});
+});
+B(2,305,244,new T.MeshStandardMaterial({map:pcbTex,roughness:.5,metalness:.25}),-29,198.5,90,mb);
+const hsDark=new T.MeshPhysicalMaterial({color:0x1f2125,metalness:.85,roughness:.38,clearcoat:.2}),hsGrey=std(0x565b62,.9,.34),slotM=std(0x1b1c1f,.2,.5),latchM=std(0x8a8f96,.1,.6),armor=std(0xa8adb3,1,.25),steelM=std(0xb9bec4,1,.24),conM=std(0x141517,.1,.65);
+// heatsinks: grooved blocks. Rear VRM + top VRM wrap the socket, the I/O shroud slopes down toward it
+const comb=(x0,x1,y0,y1,z0,z1,n,along)=>{const out=[bx(5,y1-y0,z1-z0,x0+2.5,(y0+y1)/2,(z0+z1)/2)];for(let i=0;i<n;i++){const t=(i+.5)/n;
+  out.push(along==='z'?bx(x1-x0-5,(y1-y0)/n*.56,z1-z0,(x0+5+x1)/2,y0+(y1-y0)*t,(z0+z1)/2):bx(x1-x0-5,y1-y0,(z1-z0)/n*.56,(x0+5+x1)/2,(y0+y1)/2,z0+(z1-z0)*t))}return out};
+M(merge(comb(-28,-9,203,300,156,180,6,'y').concat(comb(-28,-9,318,348,96,160,7,'z'),comb(-28,-21,76,100,56,140,5,'z'),[bx(9,54,60,-23.5,108,10),bx(3,54,16,-17.5,108,26),bx(3,54,5,-17.5,108,6)])),hsDark,mb);
+M(merge([bx(2.2,54,2,-17,108,15),bx(2.2,97,1.6,-9.4,251.5,158),bx(2.2,1.6,64,-9.4,320,128)]),hsGrey,mb);                    // silver accent lines
+const io=new T.ExtrudeGeometry(poly([[181,-28],[212,-28],[212,7],[197,7],[181,-9]]),{depth:86,bevelEnabled:false});basis(io,V(0,0,1),V(1,0,0),V(0,1,0),0,250,0);
+M(io,new T.MeshPhysicalMaterial({color:0x121316,metalness:.3,roughness:.42,clearcoat:.4,clearcoatRoughness:.3}),mb);
+sign(label('MSI',256,96,'800 76px Inter,Arial,sans-serif','#d7dbe0'),40,13,mb,V(7.2,293,204.5),V(0,1,0),V(0,0,1));
+sign(label('B650 GAMING PLUS WIFI',512,64,'600 34px Inter,Arial,sans-serif','#aeb4bb'),52,6.5,mb,V(-18.9,108,-6),V(0,1,0),V(0,0,1));
+// socket frame, chokes, capacitors, battery
+M(merge([bx(3,60,5,-26.5,266,121.5),bx(3,60,5,-26.5,266,66.5),bx(3,5,50,-26.5,293.5,94),bx(3,5,50,-26.5,238.5,94),cyl(10,2.6,-26.7,160,24,'x',28)]
+  .concat([0,1,2,3,4,5,6,7,8].map(i=>cyl(3.1,.8,-18.6,210+i*10.6,137,'x',14)))),steelM,mb);
+M(merge([0,1,2,3,4,5,6,7].map(i=>bx(8,9,8.5,-24,209+i*11.6,147)).concat([0,1,2,3,4,5,6].map(i=>bx(8,8.5,9,-24,308,101+i*11.6)))),std(0x3b3e44,.5,.55),mb);
+M(merge([0,1,2,3,4,5,6,7,8].map(i=>cyl(3.1,9,-23.5,210+i*10.6,137,'x',14))),conM,mb);
+// slots: armoured PCIe x16 on top, x1 + x16 below, four DIMM slots with latches at the top end
+M(merge([bx(11,6.4,89,-22.5,190,127.5)]),armor,mb);
+M(merge([bx(10,6,26,-23,149,159),bx(10,6,89,-23,109,127.5),bx(10,6,26,-23,68,159)].concat([0,1,2,3].map(i=>bx(7,140,6.4,-24.5,266,37-i*9.5)),
+  [bx(15,52,9,-21,276,-27.5),bx(12,9,22,-22,345,190),bx(12,9,11,-22,345,170),bx(8,15,15,-24,150,-24),bx(8,15,15,-24,168,-24),bx(8,22,7,-24,214,-27),bx(6,5,22,-25,50,2),bx(6,5,20,-25,50,190),bx(6,5,11,-25,343,60),bx(6,11,5,-25,120,-29)])),slotM,mb);
+M(merge([bx(12,7,9,-22.5,190,79),bx(12,7,9,-23,109,79)].concat([0,1,2,3].map(i=>bx(9,9,7.4,-22.5,339.5,37-i*9.5)))),latchM,mb);
+M(merge([0,1,2,3,4,5,6,7,8,9,10,11].flatMap(i=>[bx(.6,2.4,2.4,-13.4,252.8+i*4.2,-25.4),bx(.6,2.4,2.4,-13.4,252.8+i*4.2,-29.6)])),goldM,mb);   // 24-pin terminals
+tag(mb,'mb');
+tag(B(5,40,40,std(0xb9bec4,1,.22),-26,266,94,cad),'cpu');                   // CPU under the cooler
+// RAM: G.SKILL Flare X5 in A2 + B2 — low-profile matte black spreaders, printed on both faces
+const ramM=new T.MeshPhysicalMaterial({color:0x121315,metalness:.7,roughness:.46,clearcoat:.15,clearcoatRoughness:.5});
+const ramSide=()=>basis(new T.ExtrudeGeometry(poly([[-66.5,0],[66.5,0],[66.5,26],[60,33],[22,33],[16,29.5],[-16,29.5],[-22,33],[-60,33],[-66.5,26]]),{depth:1.7,bevelEnabled:false}),V(0,1,0),V(1,0,0),V(0,0,-1));
+const ramGeo=merge([ramSide().translate(-28.5,266,3.3),ramSide().translate(-28.5,266,-1.6),bx(3,118,3.2,0,266,0)]);
+const ramTex=canvasTex(1024,256,(g,w,h)=>{g.strokeStyle='rgba(150,156,164,.55)';g.lineWidth=5;[[40,250,150,6],[80,250,190,6],[985,250,875,6],[945,250,835,6]].forEach(l=>{g.beginPath();g.moveTo(l[0],l[1]);g.lineTo(l[2],l[3]);g.stroke()});
+  g.fillStyle='#e6e9ec';g.textBaseline='middle';g.textAlign='center';g.font='800 92px Inter,Arial,sans-serif';g.fillText('FLARE X5',w/2+110,h/2+14);g.font='700 40px Inter,Arial,sans-serif';g.fillStyle='#aab0b7';g.fillText('G.SKILL',300,h/2+18)});
+[27.5,8.5].forEach(z=>{const g=new T.Group();cad.add(g);M(ramGeo,ramM,g).position.z=z;B(31,133,1.2,std(0x0d1512,.2,.6),-13,266,z,g);
+  sign(ramTex,128,30,g,V(-12,266,z+3.45),V(0,-1,0),V(1,0,0),.85);sign(ramTex,128,30,g,V(-12,266,z-3.45),V(0,1,0),V(1,0,0),.85);tag(g,'ram')});
+// SSD: 990 PRO with heatsink in M.2_1
+const ssd=new T.Group();cad.add(ssd);
+M(merge([bx(8,24,80,-23.5,226,100)].concat([0,1,2,3,4,5,6,7,8,9,10,11].map(i=>bx(2.2,24,3.2,-18.6,226,64+i*6.5)))),std(0x131417,.85,.36),ssd);
+sign(label('SAMSUNG 990 PRO',512,64,'700 40px Inter,Arial,sans-serif','#c9ced4'),46,5.6,ssd,V(-17.4,226,100),V(0,0,-1),V(0,1,0),.8);tag(ssd,'ssd');
+
+// ---------- CPU cooler: Thermalright Phantom Spirit 120 SE ARGB (towers along z, airflow front to rear)
+const cool=new T.Group();cad.add(cool);
+const nickel=std(0xd6d9dc,1,.17),finAl=std(0xc2c6cb,1,.36);
+M(merge([bx(9,40,40,-21.5,266,94),bx(3,112,12,-13.5,266,94),cyl(3.4,7,-11,317,94,'x',16),cyl(3.4,7,-11,215,94,'x',16)]),nickel,cool);   // cold plate, mounting bar, spring screws
+M(bx(8,46,44,-13,266,94),std(0x9a9ea4,1,.4),cool);                                                                             // pipe clamp block
+// seven U-shaped heatpipes: through the base, then up into both towers, tips poking through the top plates
+const pipes=[],tips=[];
+for(let i=0;i<7;i++){const yb=266+(i-3)*6.1,yt=266+(i-3)*16,zA=69+(i%2?8:-8),zB=144-(i%2?8:-8),ym=(yb+yt)/2;
+  const c=new T.CatmullRomCurve3([[131,yt,zA],[70,yt,zA],[14,yt,zA],[-4,ym,zA+2],[-14,yb,zA+13],[-15.5,yb,94],[-14,yb,zB-13],[-4,ym,zB-2],[14,yt,zB],[70,yt,zB],[131,yt,zB]].map(p=>V(...p)),false,'catmullrom',.25);
+  pipes.push(new T.TubeGeometry(c,72,3,10,false));tips.push(new T.SphereGeometry(3,12,8).translate(131,yt,zA),new T.SphereGeometry(3,12,8).translate(131,yt,zB))}
+M(merge(pipes.concat(tips)),nickel,cool);
+const finIM=new T.InstancedMesh(new T.BoxGeometry(.45,120,50),finAl,140),dm=new T.Object3D();
+for(let t=0;t<2;t++)for(let i=0;i<70;i++){dm.position.set(-5+i*1.88,266,t?144:69);dm.updateMatrix();finIM.setMatrixAt(t*70+i,dm.matrix)}
+finIM.frustumCulled=false;cool.add(finIM);
+M(merge([69,144].flatMap(z=>[bx(131,.6,50,59.7,205.8,z),bx(131,.6,50,59.7,326.2,z)])),finAl,cool);                                   // folded fin edges close the top and bottom of each stack
+const capM=new T.MeshPhysicalMaterial({color:0x17181b,metalness:.85,roughness:.36,clearcoat:.3,clearcoatRoughness:.35}),trTex=label('Thermalright',512,96,'600 62px Inter,Arial,sans-serif','#d0d4d8');
+[69,144].forEach(z=>{B(2,121,51,capM,127.5,266,z,cool);sign(trTex,84,12,cool,V(128.7,266,z+18),V(0,1,0),V(0,0,1),.9)});
+tag(cool,'cool');
+[31.5,106.5].forEach(z=>putFan('tl','cool',65,266,z,'z'));
+
+// ---------- GPU: PNY GeForce RTX 4080 SUPER VERTO OC, triple fan (in slot 1, length along z, fans face the bottom of the case)
+// built in card space: x from the bracket to the tail (330), y up from the slot edge (137), z from the backplate to the fan face (71)
+const gpu=new T.Group();cad.add(gpu);
+const gc=new T.Group();gpu.add(gc);orient(gc,V(0,0,-1),V(1,0,0));gc.position.set(-22,196,212);
+const GL=330,GH=137,FX=[58,165,272],FY=68.5;
+const shroudM=new T.MeshPhysicalMaterial({color:0x141518,metalness:.25,roughness:.5,clearcoat:.25,clearcoatRoughness:.4});
+const glossM=new T.MeshPhysicalMaterial({color:0x0c0d0f,metalness:.3,roughness:.2,clearcoat:.8,clearcoatRoughness:.12});
+const accM=std(0x9aa0a7,1,.3),gunM=std(0x3c4047,.9,.4),backM=new T.MeshPhysicalMaterial({color:0x17181c,metalness:.85,roughness:.42,clearcoat:.2});
+// backplate with a flow-through grille at the tail and a window over the core
+{const s=poly([[2,6],[8,0],[GL-10,0],[GL,10],[GL,GH-10],[GL-10,GH],[8,GH],[2,GH-6]]);
+ for(let i=0;i<5;i++){const x=236+i*17;s.holes.push(new T.Path([[x,20],[x+10,20],[x+18,117],[x+8,117]].map(p=>new T.Vector2(p[0],p[1]))))}
+ s.holes.push(new T.Path([[100,50],[136,50],[136,86],[100,86]].map(p=>new T.Vector2(p[0],p[1]))));
+ M(new T.ExtrudeGeometry(s,{depth:1.4,bevelEnabled:true,bevelSize:.5,bevelThickness:.5,bevelSegments:1}).translate(0,0,.5),backM,gc);
+ M(merge([bx(40,3,1,118,68,2.2,.785),bx(40,3,1,118,68,2.2,-.785)].concat([[104,54],[132,54],[104,82],[132,82],[20,20],[20,117],[210,20],[210,117]].map(p=>cyl(2.4,1.2,p[0],p[1],.5,'z',12)))),accM,gc);
+ M(merge([bx(60,1.2,.5,60,22,-.1,.5),bx(60,1.2,.5,60,115,-.1,-.5),bx(46,1.2,.5,196,30,-.1,-.5),bx(46,1.2,.5,196,107,-.1,.5)]),gunM,gc);
+ sign(label('PNY',256,96,'800 76px Inter,Arial,sans-serif','#c9ced4'),40,15,gc,V(60,68.5,-.25),V(-1,0,0),V(0,1,0),.8);
+ sign(label('GEFORCE RTX',512,64,'800 46px Inter,Arial,sans-serif','#8e949b'),70,8.8,gc,V(190,68.5,-.25),V(-1,0,0),V(0,1,0),.8)}
+M(bx(292,118,2,150,63,4),std(0x0b100d,.2,.6),gc);                                                                              // PCB
+M(bx(89,7,1.2,74,1.5,4),goldM,gc);                                                                                             // slot fingers
+// fin stack (fins across the card, as on the real cooler) + six nickel heatpipes with their U-bends at the tail
+const gFin=new T.InstancedMesh(new T.BoxGeometry(.5,125,40),std(0x6f747b,1,.5,{envMapIntensity:.5}),130);
+for(let i=0;i<130;i++){dm.position.set(11+i*2.4,68.5,26);dm.updateMatrix();gFin.setMatrixAt(i,dm.matrix)}gFin.frustumCulled=false;gc.add(gFin);
+M(merge([0,1,2,3,4,5].map(i=>cyl(3,300,165,24+i*17.8,11,'x',10)).concat([0,1,2].map(i=>new T.TorusGeometry(8.9,3,8,16,Math.PI).rotateZ(-Math.PI/2).translate(315,32.9+i*35.6,11)))),nickel,gc);
+M(merge([bx(318,4,3,165,6,47.5),bx(318,4,3,165,131,47.5)].concat([4,111.5,218.5,326].map(x=>bx(5,127,3,x,68.5,47.5)))),std(0x101114,.4,.5),gc);                                                                         // mid frame under the fans
+// shroud: angular face plate with three fan openings, notched edges, side rails and a raked tail
+{const s=poly([[4,16],[16,3],[103,3],[108,8],[115,8],[120,3],[210,3],[215,8],[222,8],[227,3],[302,3],[326,26],[326,111],[302,134],[227,134],[222,129],[215,129],[210,134],[120,134],[115,129],[108,129],[103,134],[16,134],[4,121]]);
+ FX.forEach(x=>hole(s,x,FY,48.5));
+ M(new T.ExtrudeGeometry(s,{depth:4,bevelEnabled:true,bevelSize:1.2,bevelThickness:1.2,bevelSegments:2,curveSegments:56}).translate(0,0,63.6),shroudM,gc);
+ // rails that carry the face down to the frame, top (glass side) and bottom
+ M(merge([bx(306,5,18,165,134.5,56),bx(306,5,18,165,2.5,56),bx(5,96,18,2.5,68.5,56)]),shroudM,gc);
+ const tail=new T.ExtrudeGeometry(poly([[300,46],[330,46],[330,58],[318,69],[300,69]]),{depth:85,bevelEnabled:false});basis(tail,V(1,0,0),V(0,0,1),V(0,-1,0),0,111,0);M(tail,shroudM,gc);
+ // raised gloss panels between the fans and the silver accent lines of the VERTO shroud
+ const hour=x=>new T.ExtrudeGeometry(poly([[x-12,8],[x+12,8],[x+5.5,38],[x+3.5,68.5],[x+5.5,99],[x+12,129],[x-12,129],[x-5.5,99],[x-3.5,68.5],[x-5.5,38]]),{depth:1.6,bevelEnabled:false}).translate(0,0,68.6);
+ M(merge([hour(111.5),hour(218.5),new T.ExtrudeGeometry(poly([[6,22],[16,10],[16,127],[6,115]]),{depth:1.6,bevelEnabled:false}).translate(0,0,68.6),
+   new T.ExtrudeGeometry(poly([[311,18],[324,30],[324,107],[311,119]]),{depth:1.6,bevelEnabled:false}).translate(0,0,68.6)]),glossM,gc);
+ const line=(x0,y0,x1,y1,w,z)=>bx(Math.hypot(x1-x0,y1-y0),w||1.5,.9,(x0+x1)/2,(y0+y1)/2,z||70.4,Math.atan2(y1-y0,x1-x0));
+ const acc=[];[111.5,218.5].forEach(x=>[[-1,1],[1,1],[-1,-1],[1,-1]].forEach(([a,b])=>{acc.push(line(x+a*11,FY+b*59,x+a*4.8,FY+b*30.5),line(x+a*4.8,FY+b*30.5,x+a*3,FY+b*3,1.1))}));
+ acc.push(line(7,22,15.3,11.5),line(7,115,15.3,125.5),line(312,20,323,30.5),line(312,117,323,106.5),line(323,34,323,103,1.2));
+ [[20,100],[123,207],[230,300]].forEach(([p,q])=>acc.push(line(p,5.2,q,5.2,1,69.1),line(p,131.8,q,131.8,1,69.1)));
+ M(merge(acc),accM,gc);
+ M(merge(FX.map(x=>new T.TorusGeometry(48.6,1.5,10,72).translate(x,FY,68.6))),glossM,gc)}
+// lettering on the edge that faces the glass (upside down in the reversed case, as in person)
+sign(label('GEFORCE RTX',512,64,'800 50px Inter,Arial,sans-serif','#e8ebee'),104,13,gc,V(196,137.25,56),V(1,0,0),V(0,0,-1));
+const pny=sign(label('PNY',256,96,'800 76px Inter,Arial,sans-serif','#ffffff'),30,11.2,gc,V(44,137.25,56),V(1,0,0),V(0,0,-1),1.1);
+// bracket with 3 × DisplayPort + HDMI, vent slots
+const brTex=canvasTex(256,512,(g,w,h)=>{g.fillStyle='#b4b9bf';g.fillRect(0,0,w,h);g.fillStyle='#0c0d0f';const rr=(x,y,a,b,r)=>{g.beginPath();g.moveTo(x+r,y);g.arcTo(x+a,y,x+a,y+b,r);g.arcTo(x+a,y+b,x,y+b,r);g.arcTo(x,y+b,x,y,r);g.arcTo(x,y,x+a,y,r);g.fill()};
+  [70,160,250].forEach(y=>{rr(28,y,26,70,5);g.fillStyle='#b4b9bf';g.beginPath();g.moveTo(28,y);g.lineTo(38,y);g.lineTo(28,y+10);g.fill();g.fillStyle='#0c0d0f'});rr(30,345,22,62,7);
+  for(let c=0;c<3;c++)for(let r=0;r<17;r++)rr(96+c*50,52+r*24,34,12,6)});
+M(bx(2,120,60,1,62,30),std(0xb4b9bf,1,.3),gc);
+{const m=M(new T.PlaneGeometry(60,120),new T.MeshStandardMaterial({map:brTex,metalness:.9,roughness:.32}),gc);m.position.set(-.08,62,30);orient(m,V(0,0,1),V(0,1,0))}
+FX.forEach(x=>{const f=fan('gpu');f.position.set(x,FY,60.5);gc.add(f)});
+M(merge([bx(24,8,14,172,134.5,20),bx(21,9,11.5,172,143,20)]),conM,gc);                                                         // 16-pin 12V-2x6 socket with the cable plug seated in it   // 16-pin 12V-2x6
+tag(gpu,'gpu');
+// sleeved cables
+const cableM=std(0x0d0e10,.05,.75);
+function cable(pts,r,part){const c=new T.CatmullRomCurve3(pts.map(p=>V(...p)));const m=new T.Mesh(new T.TubeGeometry(c,48,r,12,false),cableM);cad.add(m);tag(m,part);return m}
+cable([[124,176,40],[136,170,34],[138,120,18],[96,72,0],[20,60,-8],[-40,60,-14]],5,'gpu');
+cable([[-12,276,-30],[-14,276,-44],[-30,276,-48],[-44,276,-42]],10,'mb');
+cable([[-16,346,190],[-10,370,190],[-20,392,170],[-42,395,150]],4,'mb');
+
+// ---------- rear chamber: PSU and HDD
+const psu=new T.Group();cad.add(psu);
+B(86,150,140,std(0x0e0f11,.2,.6),-84,115,142,psu);
+const grille=canvasTex(256,256,(g,w,h)=>{g.fillStyle='#0b0b0c';g.fillRect(0,0,w,h);g.strokeStyle='#3a3d42';g.lineWidth=3;for(let r=20;r<120;r+=14){g.beginPath();g.arc(128,128,r,0,7);g.stroke()}});
+const gp=new T.Mesh(new T.PlaneGeometry(130,130),new T.MeshStandardMaterial({map:grille,metalness:.6,roughness:.5}));gp.position.set(-40.8,115,142);orient(gp,ZN,YU);psu.add(gp);
+sign(label('CORSAIR  RM850e',512,128,'700 52px Inter,Arial,sans-serif','#e8c547'),110,28,psu,V(-127.3,115,142),V(0,0,1),YU);
+tag(psu,'psu');
+const hdd=new T.Group();cad.add(hdd);B(26,101,147,std(0x9aa0a7,.9,.35),-106,306,177,hdd);
+const wl=new T.Mesh(new T.PlaneGeometry(130,90),new T.MeshStandardMaterial({map:label('WD Blue',512,256,'700 90px Inter,Arial,sans-serif','#ffffff','#1f5fbf')}));wl.position.set(-92.8,306,177);orient(wl,ZN,YU);hdd.add(wl);tag(hdd,'hdd');
+
+// interior glow lights
+const glows=[[48,60,0,.86],[-60,217,-133,.47],[48,400,0,.78]].map(([x,y,z,h])=>{const l=new T.PointLight(new T.Color().setHSL(h,1,.55),1.3,560,1.6);l.userData.h=h;l.position.set(x,y,z);cad.add(l);return l});
+
+// ---------- the case itself, from Lian Li's CAD
+// The CAD export carries no normals (which left the whole case unlit, pure black). Build them here, splitting at hard edges
+// so flat panels stay flat and the rounded corners stay smooth.
+function creaseNormals(g,deg){
+  const pos=g.attributes.position,idx=g.index?g.index.array:null;if(!idx)return g.computeVertexNormals();
+  const nv=pos.count,nc=idx.length,cosT=Math.cos(deg*DEG),P=new Float32Array(nv*3);
+  for(let i=0;i<nv;i++){P[i*3]=pos.getX(i);P[i*3+1]=pos.getY(i);P[i*3+2]=pos.getZ(i)}
+  const head=new Int32Array(nv).fill(-1),next=new Int32Array(nc),src=new Uint32Array(nc),ref=new Float32Array(nc*3),acc=new Float32Array(nc*3),out=new Uint32Array(nc);let n=0;
+  for(let f=0;f<nc;f+=3){
+    const a=idx[f]*3,b=idx[f+1]*3,c=idx[f+2]*3,e1x=P[b]-P[a],e1y=P[b+1]-P[a+1],e1z=P[b+2]-P[a+2],e2x=P[c]-P[a],e2y=P[c+1]-P[a+1],e2z=P[c+2]-P[a+2];
+    const nx=e1y*e2z-e1z*e2y,ny=e1z*e2x-e1x*e2z,nz=e1x*e2y-e1y*e2x,l=Math.hypot(nx,ny,nz)||1,ux=nx/l,uy=ny/l,uz=nz/l;
+    for(let j=0;j<3;j++){const v=idx[f+j];let k=head[v];
+      while(k!==-1&&ref[k*3]*ux+ref[k*3+1]*uy+ref[k*3+2]*uz<cosT)k=next[k];
+      if(k===-1){k=n++;next[k]=head[v];head[v]=k;src[k]=v;ref[k*3]=ux;ref[k*3+1]=uy;ref[k*3+2]=uz}
+      acc[k*3]+=nx;acc[k*3+1]+=ny;acc[k*3+2]+=nz;out[f+j]=k}
+  }
+  const np=new Float32Array(n*3),nn=new Float32Array(n*3);
+  for(let k=0;k<n;k++){const v=src[k]*3,l=Math.hypot(acc[k*3],acc[k*3+1],acc[k*3+2])||1;np[k*3]=P[v];np[k*3+1]=P[v+1];np[k*3+2]=P[v+2];nn[k*3]=acc[k*3]/l;nn[k*3+1]=acc[k*3+1]/l;nn[k*3+2]=acc[k*3+2]/l}
+  g.setAttribute('position',new T.BufferAttribute(np,3));g.setAttribute('normal',new T.BufferAttribute(nn,3));g.setIndex(new T.BufferAttribute(out,1));
+}
+// black powder-coated steel: still black, but glossy enough that edges and bends catch the softboxes
+const caseSteel=()=>new T.MeshPhysicalMaterial({color:0x17181b,metalness:.45,roughness:.44,clearcoat:.3,clearcoatRoughness:.35});
+const LEDK=1.9;
+const MAT={
+ steel:caseSteel(),panel:caseSteel(),alu:blackAlu,under:blackAlu,
+ mesh:std(0x1b1c20,.7,.5),rubber:std(0x070708,0,.95),
+ glass:new T.MeshPhysicalMaterial({color:0x0b0f12,metalness:0,roughness:.03,transparent:true,opacity:.13,depthWrite:false,clearcoat:1,clearcoatRoughness:.02,envMapIntensity:1.5,side:T.DoubleSide}),
+ led:new T.MeshBasicMaterial({vertexColors:true,color:new T.Color(LEDK,LEDK,LEDK)})
+};
+let ledGeo=null,ledS=null;const glassMeshes=[],panelMeshes=[];
+const loader=new T.GLTFLoader();if(window.MeshoptDecoder)loader.setMeshoptDecoder(MeshoptDecoder);
+load.textContent='Loading the case model…';
+// case.glb first (local server, GitHub Pages); case.b64.txt is the fallback for hosts that refuse .glb, like Claude artifacts
+async function fetchCase(){try{const g=await fetch('case.glb');if(g.ok&&!(g.headers.get('content-type')||'').includes('text/html'))return await g.arrayBuffer()}catch(e){}
+  const r=await fetch('case.b64.txt');if(!r.ok)throw new Error('no case model');const total=+r.headers.get('content-length')||2075000;const rd=r.body.getReader();let got=0,parts=[];
+  for(;;){const {done,value}=await rd.read();if(done)break;parts.push(value);got+=value.length;load.textContent=`Loading the case model… ${(got/1048576).toFixed(1)} / ${(total/1048576).toFixed(1)} MB`}
+  const txt=new TextDecoder().decode(await new Blob(parts).arrayBuffer());const bin=atob(txt.trim()),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer}
+fetchCase().then(buf=>loader.parse(buf,'',gl=>{
+  gl.scene.updateMatrixWorld(true);
+  const list=[];gl.scene.traverse(o=>{if(o.isMesh)list.push(o)});
+  list.forEach(o=>{
+    const nm=(o.material&&o.material.name)||(o.parent&&o.parent.name)||'';const k=MAT[nm]?nm:'steel';
+    if(k!=='led'&&!o.geometry.attributes.normal)creaseNormals(o.geometry,k==='glass'?20:40);
+    const m=new T.Mesh(o.geometry,MAT[k]);m.applyMatrix4(o.matrixWorld);m.userData.part='case';m.userData.cad=1;
+    m.castShadow=k!=='glass'&&k!=='led';m.receiveShadow=k!=='led';
+    if(k==='glass'){glassMeshes.push(m);m.renderOrder=2;m.visible=st.glass}
+    if(k==='panel'){panelMeshes.push(m);m.visible=st.panel}
+    if(k==='led'){ledGeo=m.geometry;const p=ledGeo.attributes.position,n=p.count,v=new T.Vector3();ledS=new Float32Array(n);
+      for(let i=0;i<n;i++){v.fromBufferAttribute(p,i).applyMatrix4(m.matrix);ledS[i]=((v.x+132)/278+(v.z+242)/476)*.5+v.y/1800}
+      ledGeo.setAttribute('color',new T.BufferAttribute(new Float32Array(n*3),3))}
+    (k==='under'?under:cad).add(m);reg.case.push(m);
+  });
+  load.remove();
+},err=>{load.textContent='The case model did not load. Reload to try again.'})).catch(()=>{load.textContent='The case model did not load. Reload to try again.'});
+
+// ---------- desk scene
+const desk=new T.Group();S.add(desk);desk.visible=false;
+const wood=canvasTex(1024,256,(g,w,h)=>{g.fillStyle='#3b2a20';g.fillRect(0,0,w,h);let s=11;for(let i=0;i<140;i++){s=s*16807%2147483647;const y=s%h;g.strokeStyle=`rgba(${20+s%40},${12+s%20},8,.35)`;g.lineWidth=1+s%3;g.beginPath();g.moveTo(0,y);for(let x=0;x<=w;x+=64)g.lineTo(x,y+Math.sin(x/90+i)*4);g.stroke()}});
+B(2400,30,800,new T.MeshPhysicalMaterial({map:wood,roughness:.5,clearcoat:.2,clearcoatRoughness:.45}),0,-15,-100,desk).receiveShadow=true;
+[[-1150,-480],[1150,-480],[-1150,280],[1150,280]].forEach(p=>B(50,710,50,std(0x111214,.7,.35),p[0],-385,p[1],desk));
+B(900,3,380,std(0x15171a,0,.95),150,1.5,80,desk).receiveShadow=true;
+const wall=canvasTex(1024,512,(g,w,h)=>{const gr=g.createLinearGradient(0,0,w,h);gr.addColorStop(0,'#1b0f3a');gr.addColorStop(.5,'#5a1f6e');gr.addColorStop(1,'#0e6f78');g.fillStyle=gr;g.fillRect(0,0,w,h);g.fillStyle='rgba(255,255,255,.08)';for(let i=0;i<9;i++){g.beginPath();g.arc(w*(i/8),h*.8,120+i*20,0,7);g.fill()}});
+const scrM=new T.MeshBasicMaterial({map:wall,color:new T.Color(1.2,1.2,1.2)});   // screens only emit: no glare spots from the key light
+// room: back wall + floor so the desk is not floating in a void, and the screens wash the wall and desk with light
+B(12000,5200,20,std(0x1e2026,0,.9),0,1500,-600,desk).receiveShadow=true;
+B(12000,20,7000,std(0x17181b,.1,.6),0,-750,2700,desk).receiveShadow=true;
+const halo=(x,y,w,h,rgb,k)=>{const m=new T.Mesh(new T.PlaneGeometry(w,h),new T.MeshBasicMaterial({transparent:true,depthWrite:false,blending:T.AdditiveBlending,color:new T.Color(k,k,k),
+  map:canvasTex(256,256,(g)=>{const r=g.createRadialGradient(128,128,0,128,128,128);r.addColorStop(0,`rgba(${rgb},.9)`);r.addColorStop(.45,`rgba(${rgb},.28)`);r.addColorStop(1,`rgba(${rgb},0)`);g.fillStyle=r;g.fillRect(0,0,256,256)})}));m.position.set(x,y,-588);desk.add(m)};
+halo(150,430,3000,1900,'120,70,255',.5);halo(-640,420,1900,1300,'40,190,200',.28);halo(960,420,1900,1300,'40,190,200',.28);
+const deskL=[[150,420,260,0xb9a0ff,.5,1900]].map(([x,y,z,c,i,d])=>{const l=new T.PointLight(c,0,d,1.4);l.userData.i=i;l.position.set(x,y,z);S.add(l);return l});
+const mon=new T.Group();desk.add(mon);
+const Rr=1000,arc=713/Rr,cz=-330+Rr;
+const backC=new T.Mesh(new T.CylinderGeometry(Rr+20,Rr+20,410,64,1,true,Math.PI-arc/2,arc),new T.MeshPhysicalMaterial({color:0xaeb2b8,roughness:.3,clearcoat:.6,side:T.DoubleSide}));
+const faceM=scrM.clone();faceM.side=T.BackSide;
+const face=new T.Mesh(new T.CylinderGeometry(Rr,Rr,394,64,1,true,Math.PI-arc/2+.008,arc-.016),faceM);
+const bez=new T.Mesh(new T.CylinderGeometry(Rr+2,Rr+2,410,64,1,true,Math.PI-arc/2,arc),std(0x0b0c0e,.2,.5,{side:T.BackSide}));
+[backC,face,bez].forEach(m=>{m.position.set(150,400,cz);mon.add(m)});
+const ring=new T.Mesh(new T.TorusGeometry(70,5,10,64),glow(.55,1,.55,2));ring.position.set(150,400,-362);mon.add(ring);
+B(60,320,40,std(0xaeb2b8,.3,.35),150,180,-390,mon);B(300,14,230,std(0xaeb2b8,.3,.35),150,7,-380,mon);
+function lenovo(x,ry){const g=new T.Group();g.position.set(x,0,-300);g.rotation.y=ry;mon.add(g);
+  B(614,365,16,std(0x111214,.3,.5),0,380,0,g);const s=new T.Mesh(new T.PlaneGeometry(598,336),scrM);s.position.set(0,384,9.2);g.add(s);
+  B(70,300,30,std(0x1a1b1e,.6,.4),0,160,-50,g);B(240,12,200,std(0x1a1b1e,.6,.4),0,6,-40,g)}
+lenovo(-560,.4);lenovo(860,-.4);
+tag(mon,'mon');
+
+// ---------- state + views
+const st={desk:false,glass:true,panel:true,rgb:true,spin:false,sel:null};
+const CC=V(0,236,0);
+const VIEWS={iso:[760,520,980],front:[0,260,1350],left:[1350,260,0],right:[-1350,260,0],back:[0,260,-1350],top:[1,1450,1]};
+let tw=null,show=null;
+function fly(p,t,ms=900){tw={p0:cam.position.clone(),t0:ctl.target.clone(),p1:p,t1:t,s:performance.now(),ms}}
+const caseC=()=>{pc.updateMatrixWorld(true);return cad.localToWorld(V(9,235,0))};
+function view(v){document.querySelectorAll('[data-v]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));
+  const c=caseC(),o=V(...VIEWS[v]).applyAxisAngle(YU,pc.rotation.y-Math.PI);fly(c.clone().add(o),c)}
+function resize(){const w=stage.clientWidth,h=stage.clientHeight,pr=R.getPixelRatio();R.setSize(w,h,false);if(comp){comp.setPixelRatio(pr);comp.setSize(w,h)}
+  rRT.setSize(Math.max(2,Math.round(w*pr*.5)),Math.max(2,Math.round(h*pr*.5)));cam.aspect=w/h;const A=1.1;cam.fov=w/h<A?2*Math.atan(Math.tan(16*Math.PI/180)*A/(w/h))*180/Math.PI:32;cam.updateProjectionMatrix()}
+const ro=new ResizeObserver(resize);ro.observe(stage);resize();
+{const c0=caseC();ctl.target.copy(c0);cam.position.copy(c0).add(V(...VIEWS.iso))}
+document.querySelectorAll('[data-v]').forEach(b=>b.onclick=()=>view(b.dataset.v));
+const BTN={glass:['#bGlass','Glass on','Glass off'],panel:['#bPanel','Back panel on','Back panel off'],rgb:['#bRgb','RGB on','RGB off'],spin:['#bSpin','Turntable','Turntable'],desk:['#bScene','Desk scene','Desk scene']};
+const APPLY={
+  glass:()=>glassMeshes.forEach(m=>m.visible=st.glass),
+  panel:()=>panelMeshes.forEach(m=>m.visible=st.panel),
+  rgb:()=>{},spin:()=>{ctl.autoRotate=st.spin},
+  desk:quiet=>{
+    desk.visible=st.desk;studio.visible=!st.desk;key.intensity=st.desk?.8:1;deskL.forEach(l=>l.intensity=st.desk?l.userData.i:0);
+    Object.assign(key.shadow.camera,st.desk?{left:-1800,right:1800,top:1400,bottom:-1400}:{left:-700,right:700,top:700,bottom:-700});key.shadow.camera.updateProjectionMatrix();
+    if(st.desk){pc.position.set(-1000,0,-160);pc.rotation.y=Math.PI+.35;if(!quiet)fly(V(-250,1000,3250),V(-200,330,-200),1100)}
+    else{pc.position.set(-9,0,0);pc.rotation.y=Math.PI;if(!quiet)view('iso')}
+  }};
+function set(k,v,quiet){st[k]=v;const d=BTN[k],b=$(d[0]);b.setAttribute('aria-pressed',v);b.textContent=v?d[1]:d[2];APPLY[k](quiet)}
+Object.keys(BTN).forEach(k=>$(BTN[k][0]).onclick=()=>set(k,!st[k]));
+$('#exp').oninput=e=>{const v=+e.target.value;if(fin)fin.exposure.value=v;else R.toneMappingExposure=v};
+
+// ---------- showcase soundtrack: the kit ships with NO song. Put your own song.mp3 (or song.b64.txt) next to this page and set the credit text above.
+// With no song the Showcase still runs, silent, on the frame clock. The timing below was measured from the original build's track:
+// re-measure BAR, OFF and the KT/ST onset lists for your song (see SKILL.md, "Showcase music").
+// 125.73 BPM. Bars (from 1): 1-3 build, 4 break, 5 first drop, 5-11 drop, 12 break, 13 second drop, 13-20 drop, fade on the last beat.
+// OFF is where bar 1 starts in the file. KT and ST are the kick and accent onsets measured from the audio itself, in seconds
+const BAR=1.90887,BEAT=BAR/4,BARS=20,NB=BARS*4,LOOP=38.1775,OFF=.01;
+const SND=(()=>{
+  const KT=[3.86,4.303,4.812,4.963,5.115,5.298,5.442,7.655,8.1,8.582,8.94,9.1,9.537,9.99,10.508,10.78,10.982,11.418,11.928,12.405,12.922,13.357,13.807,14.312,14.79,15.305,15.742,16.223,16.74,17.18,17.355,17.63,18.145,18.62,19.098,19.543,20.027,20.558,22.94,23.415,23.848,24.24,24.367,24.735,25.323,25.773,26.277,26.755,27.235,27.642,28.055,28.188,28.552,29.142,29.558,30.098,30.54,31.05,31.483,31.872,32.005,32.483,32.958,33.407,33.915,34.333,34.833,35.325,35.69,35.825,36.172,36.297,36.703,37.2,37.725];
+  const ST=[0.48,0.672,0.882,1.155,1.435,1.62,1.845,2.393,2.6,3.035,3.348,3.51,3.76,4.537,5.42,12.42,14.57,16.238,17.192,17.67,20.058,23.87,24.35,26.497,28.642,29.837,30.073,31.983,32.46,34.133,34.845];
+  let buf=null,pend=null;
+  const dec=b=>new Promise((ok,no)=>{const C=window.OfflineAudioContext||window.webkitOfflineAudioContext;new C(2,4800,48000).decodeAudioData(b,ok,no)});
+  const mp3=()=>fetch('song.mp3').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()}).then(dec);
+  const b64=()=>fetch('song.b64.txt').then(r=>{if(!r.ok)throw 0;return r.text()}).then(t=>{const s=atob(t.trim()),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return dec(u.buffer)});
+  return{KT,ST,get buf(){return buf},
+    load(){return pend||(pend=mp3().catch(b64).then(b=>buf=b).catch(()=>{pend=null;return null}))},     // song.mp3 first, then the base64 copy
+    live(v){const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return null;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}try{if(!window.__unl){const e=window.__unl=new Audio('data:audio/wav;base64,UklGRmQGAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YUAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA');e.loop=true;e.volume=0.01;e.setAttribute('playsinline','')}window.__unl.play().catch(()=>{})}catch(e){}const ctx=new AC(),vol=ctx.createGain(),tap=ctx.createGain();vol.gain.value=v;tap.connect(vol);vol.connect(ctx.destination);
+      return{ctx,vol,tap,t0:null,next:0,max:1/0}},
+    // queue each pass of the excerpt on the audio clock a little ahead of time; the last beat fades so the loop seam is clean
+    pump(a){if(a.t0==null||!buf)return;const now=a.ctx.currentTime;
+      while(a.next<a.max&&a.t0+a.next*LOOP<now+1.5){const T=a.t0+a.next*LOOP,late=Math.max(0,now+.02-T),s=a.ctx.createBufferSource(),g=a.tap.gain;s.buffer=buf;s.connect(a.tap);
+        if(late<LOOP-.1)s.start(T+late,late,LOOP-late);
+        g.setValueAtTime(1,Math.max(T,now));g.setValueAtTime(1,T+LOOP-.7*BEAT);g.linearRampToValueAtTime(0,T+LOOP-.01);a.next++}},
+    // seconds since the music started, read from the audio clock. raw = as the recorder hears it, otherwise as the speakers play it
+    clock(a,raw){const c=a.ctx.currentTime,lat=a.ctx.outputLatency||a.ctx.baseLatency||0,o=a.ctx.getOutputTimestamp?a.ctx.getOutputTimestamp():0;
+      const e=o&&o.performanceTime?o.contextTime+(performance.now()-o.performanceTime)/1000:NaN,ok=e>c-.6&&e<=c+.05;
+      return(raw?(ok?Math.min(c+.02,e+lat):c):(ok?e:c-lat))-a.t0}};
+})();
+SND.load();
+// ---------- showcase: a looping camera tour cut to that excerpt. Keys are [beat, target x,y,z, azimuth, elevation, distance]; every segment starts on a bar line
+const SEQ=[
+ {desk:false,keys:[[0,0,240,0,25,8,1500],[12,0,236,0,66,11,1280],[16,8,248,-12,86,13,960]]},                                    // bars 1-4: orbit, then up to the glass through the break
+ {desk:false,keys:[[16,8,248,-12,86,13,960],[17.5,37,300,-50,100,18,560],[24,37,300,-60,112,14,480]]},                          // bar 5, the drop: through the glass to the GPU
+ {desk:false,keys:[[24,51,205,-100,84,4,640],[25,51,205,-100,81,3.5,548],[32,48,205,-95,70,2,500]]},                             // bar 7: cooler
+ {desk:false,keys:[[32,-16,208,-16,19,3,440],[33,-16,208,-16,16,3,384],[40,-16,210,-16,10,2,350]]},                              // bar 9: memory
+ {desk:false,keys:[[40,0,228,0,18,6,1050],[41.5,0,230,0,26,7.5,1290],[48,0,236,0,58,11,1350]]},                                  // bar 11: airflow + RGB sweep, into the break
+ {desk:true,keys:[[48,100,380,-250,18,13,3400],[64,-200,340,-230,2,9,2800]]},                                                     // bar 13, the second drop: the desk
+ {desk:true,keys:[[64,-380,322,-212,-6,8.5,2450],[72,-560,305,-195,-14,8,2050]]},                                                 // bar 17
+ {desk:true,keys:[[72,-620,300,-188,-17,7.6,1900],[80,-820,290,-170,-22,7,1550]]}];                                               // bar 19: outro
+SEQ.forEach(s=>s.keys.forEach(k=>k[0]=OFF+k[0]*BEAT));
+const DROP=16,DROP2=48,FLASH=[[16,4],[24,.5],[32,.5],[40,.6],[48,2.5],[64,.5],[72,.5]];   // beat, strength: a light hit on the drops and on each cut
+const P=id=>PARTS.find(p=>p.id===id);
+const CALL=[[2,14,'The build',P('case').name,'Black · reversed layout · '+P('cpu').name+' · RTX 4080 SUPER'],                    // callouts pop on beat 2 of the bar, moved onto the nearest real hit
+ [17,23.5,'Graphics',P('gpu').name,P('gpu').spec],
+ [25,31.5,'Processor + cooler',P('cpu').name,P('cool').name],
+ [33,39.5,'Memory',P('ram').name,'DDR5-6000 CL30'],
+ [41,46.5,'Airflow',P('fans').name,P('fans').spec],
+ [49,78,'The desk','Samsung Odyssey G7 32" + 2 × Lenovo T27h-20','Curved 32" in the middle, a 27" on each side']];
+CALL.forEach(c=>{const t=OFF+c[0]*BEAT;let b=t,m=.13;SND.KT.concat(SND.ST).forEach(x=>{const e=Math.abs(x-t);if(e<m){m=e;b=x}});c[0]=b;c[1]=OFF+c[1]*BEAT});
+const co=$('#co'),app=$('.app'),sm=(a,b,x)=>{x=Math.min(1,Math.max(0,(x-a)/(b-a)));return x*x*x*(x*(x*6-15)+10)};
+const sweep={ph:0,amp:0},snd={on:true,vol:.8};let rgbK=1,beatK=0,coI=-1,au=null,rec=null;
+const envAt=(A,t,k)=>{let l=-9;for(const x of A){if(x>t)break;l=x}return Math.exp(-(t-l)*k)};
+const setExp=m=>{const v=+$('#exp').value*m;if(fin)fin.exposure.value=v;else R.toneMappingExposure=v};
+function showAt(ts){
+  const t=ts%LOOP,b=Math.max(0,(t-OFF)/BEAT),o=[];let si=0;while(si<SEQ.length-1&&t>=SEQ[si+1].keys[0][0])si++;
+  const K=SEQ[si].keys,n=K.length-1;
+  if(show.seq!==si){show.seq=si;if(st.desk!==SEQ[si].desk)set('desk',SEQ[si].desk,true)}
+  let i=0;while(i<n-1&&t>K[i+1][0])i++;
+  const h=K[i+1][0]-K[i][0],u=Math.min(1,Math.max(0,(t-K[i][0])/h)),u2=u*u,u3=u2*u;
+  for(let c=1;c<7;c++){              // monotone cubic: smooth speed through the keys, no overshoot
+    const sl=j=>(K[j+1][c]-K[j][c])/(K[j+1][0]-K[j][0]),m=j=>{if(j===0)return sl(0);if(j===n)return sl(n-1);const a=sl(j-1),b=sl(j);return a*b<=0?0:2*a*b/(a+b)};
+    o[c]=(2*u3-3*u2+1)*K[i][c]+(u3-2*u2+u)*h*m(i)+(-2*u3+3*u2)*K[i+1][c]+(u3-u2)*h*m(i+1)}
+  const A=o[4]*DEG,E=o[5]*DEG;ctl.target.set(o[1],o[2],o[3]);
+  cam.position.set(o[1]+Math.sin(A)*Math.cos(E)*o[6],o[2]+Math.sin(E)*o[6],o[3]+Math.cos(A)*Math.cos(E)*o[6]);cam.lookAt(ctl.target);
+  const gk=sm(560,1000,o[6]);MAT.glass.opacity=.13*gk;MAT.glass.envMapIntensity=1.5*gk;   // the glass melts away as the camera pushes inside
+  // light: black through the break before the drop, a dip before the second drop, a flash on both drops and on each cut, RGB kicks on the song's kick onsets, exposure pops on its accents
+  let fl=0;if(!reduce)FLASH.forEach(f=>{if(b>=f[0])fl=Math.max(fl,f[1]*Math.exp(-(b-f[0])*BEAT*(f[0]===DROP||f[0]===DROP2?4.5:8)))});
+  const kk=reduce?0:envAt(SND.KT,t,9),sn=reduce?0:envAt(SND.ST,t,12);
+  if(fin)fin.fade.value=Math.min(sm(0,1,b),sm(0,1,NB-b),b<DROP?1-sm(DROP-1.4,DROP-.4,b):1,b<DROP2?1-.75*sm(DROP2-1.6,DROP2-.3,b):1);
+  setExp(1+fl+.06*sn);beatK=.55*kk+.5*Math.min(1,fl);
+  rgbK=SEQ[si].desk?1:sm(1,5,b);                            // the RGB powers on at the top of every loop
+  const x=b-40,on=x>=0&&x<8;sweep.ph=on?(Math.floor(x)+sm(0,.35,x%1))/8:0;sweep.amp=on?Math.sin(Math.PI*x/8):0; // bars 11-12: the hue steps round the wheel, one step a beat
+  const ci=CALL.findIndex(c=>t>=c[0]&&t<c[1]);
+  if(ci!==coI){coI=ci;if(ci<0)co.classList.remove('on');else{const c=CALL[ci];co.children[0].textContent=c[2];co.children[1].textContent=c[3];co.children[2].textContent=c[4];co.classList.add('on')}}
+}
+// seconds into the tour. The audio clock drives it, so picture and sound cannot drift; with no audio it falls back to the frame clock
+function showClock(now){
+  if(show.fix!=null)return show.fix;
+  if(au&&au.t0!=null)return Math.max(0,SND.clock(au,show.rec));
+  if(show.born==null)show.born=now;if(au&&now-show.born<(show.rec?3000:1200))return null;
+  if(show.w0==null)show.w0=now;return(now-show.w0)/1000;
+}
+const setSnd=v=>{snd.on=v;const b=$('#bSnd');b.setAttribute('aria-pressed',v);b.textContent=v?'Sound on':'Sound off';if(au)au.vol.gain.setTargetAtTime(v?snd.vol*snd.vol:0,au.ctx.currentTime,.02)};
+$('#bSnd').onclick=()=>setSnd(!snd.on);$('#vol').oninput=e=>{snd.vol=+e.target.value;setSnd(snd.on)};
+const exitEv=e=>{if(e.repeat)return;if(e.type==='keydown'&&e.key.toLowerCase()==='m'){setSnd(!snd.on);return}stopShow()};
+function startShow(record){
+  if(show)return;if(st.sel)select(st.sel);record=record===true;
+  show={seq:-1,armed:0,rec:record,saved:{desk:st.desk,glass:st.glass,panel:st.panel,rgb:st.rgb,spin:st.spin,p:cam.position.clone(),t:ctl.target.clone()}};
+  tw=null;['glass','panel','rgb'].forEach(k=>{if(!st[k])set(k,true)});if(st.spin)set('spin',false);
+  ctl.enabled=false;tip.style.display='none';app.classList.add('show');
+  const ex=$('#exit');ex.textContent=record?'● Recording one loop ('+Math.round(LOOP)+' s) · click or press a key to cancel':'Click or press any key to exit · M mutes';ex.classList.add('on');
+  if(!record)setTimeout(()=>{if(show&&!show.rec)ex.classList.remove('on')},2600);
+  setTimeout(()=>{if(show&&!show.armed){show.armed=1;['pointerdown','keydown','wheel'].forEach(ev=>addEventListener(ev,exitEv))}},300);
+  try{au=SND.live(snd.on?snd.vol*snd.vol:0)}catch(e){au=null}
+  if(au){const a=au;if(record)a.max=1;a.timer=setInterval(()=>SND.pump(a),200);
+    const note=m=>{if(au!==a)return;const ex=$('#exit');ex.textContent=m;ex.classList.add('on');setTimeout(()=>{if(show&&!show.rec)ex.classList.remove('on')},7000)};setTimeout(()=>{if(au===a&&a.t0==null)note('No music yet: audio is '+a.ctx.state+(SND.buf?'':', song still loading'))},5000);Promise.all([a.ctx.resume(),SND.load()]).then(()=>{if(au!==a||a.t0!=null)return;if(a.ctx.state!=='running'||!SND.buf)return note('No music: '+(SND.buf?'audio is '+a.ctx.state:'the song did not load'));
+      const go=pre=>{if(au!==a||a.t0!=null)return;
+        if(show.w0!=null){const el=(performance.now()-show.w0)/1000;a.t0=a.ctx.currentTime-el;a.next=Math.floor(el/LOOP)}else a.t0=a.ctx.currentTime+pre;
+        SND.pump(a)};
+      if(!record)return go(.12);
+      try{recStart();rec.mr.addEventListener('start',()=>go(.2));setTimeout(()=>go(.2),2500)}catch(e){go(.12)}   // the recorder needs a moment before it captures, so the music waits for it
+    }).catch(e=>note('No music: '+((e&&e.message)||'the song did not load')))}
+}
+function stopShow(){
+  if(!show)return;const s=show.saved;show=null;['pointerdown','keydown','wheel'].forEach(ev=>removeEventListener(ev,exitEv));
+  if(rec){try{rec.mr.stop()}catch(e){}rec=null}
+  if(au){const a=au;au=null;clearInterval(a.timer);try{a.vol.gain.setTargetAtTime(0,a.ctx.currentTime,.012)}catch(e){}setTimeout(()=>a.ctx.close().catch(()=>{}),300)}
+  app.classList.remove('show');co.classList.remove('on');$('#exit').classList.remove('on');coI=-1;if(fin)fin.fade.value=1;setExp(1);beatK=0;sweep.ph=sweep.amp=0;MAT.glass.opacity=.13;MAT.glass.envMapIntensity=1.5;
+  ['desk','glass','panel','rgb','spin'].forEach(k=>{if(st[k]!==s[k])set(k,s[k],true)});
+  cam.position.copy(s.p);ctl.target.copy(s.t);ctl.enabled=true;
+}
+// ---------- record: one loop to a video file. The WebGL frame and the callout are copied to a 2D canvas, which is captured with the master bus
+function recStart(){
+  const c=R.domElement,w=c.width&~1,h=c.height&~1,rc=document.createElement('canvas');rc.width=w;rc.height=h;
+  const x=rc.getContext('2d',{alpha:false}),stream=rc.captureStream(60);
+  if(au){const md=au.ctx.createMediaStreamDestination(),ks=au.ctx.createConstantSource();au.tap.connect(md);ks.offset.value=1e-4;ks.connect(md);ks.start();   // an inaudible constant keeps the audio track running from the first frame
+    md.stream.getAudioTracks().forEach(t=>stream.addTrack(t))}
+  const mime=['video/mp4;codecs=avc1.640028,mp4a.40.2','video/webm;codecs=vp9,opus','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m));
+  const mr=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond:8e6,audioBitsPerSecond:192e3}),chunks=[],r={mr,rc,x,w,h,save:false};
+  mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  mr.onstop=()=>{stream.getTracks().forEach(t=>t.stop());if(!r.save)return;
+    const blob=new Blob(chunks,{type:mime.split(';')[0]}),fn='pc-showcase.'+(mime.includes('mp4')?'mp4':'webm');
+    const viaLink=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=fn;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)};
+    (window.claude&&window.claude.use?window.claude.use('downloads'):Promise.resolve(null)).then(dl=>{
+      if(!dl)return viaLink();
+      dl.save({filename:fn,data:blob}).catch(e=>{if(e&&e.code!=='declined')console.warn('save failed',e.code)})}).catch(viaLink)};
+  rec=r;setTimeout(()=>{if(rec===r)mr.start(1000)},300);       // both tracks are already flowing when the recorder starts, so they stay aligned
+}
+function recFrame(ts){
+  const {x,w,h}=rec,pr=R.getPixelRatio(),W=w/pr,H=h/pr,cl=(a,v,b)=>Math.min(b,Math.max(a,v));x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;
+  if(ts==null||ts>=LOOP){x.fillStyle='#000';x.fillRect(0,0,w,h);return}
+  x.drawImage(R.domElement,0,0,w,h,0,0,w,h);
+  const t=ts%LOOP,c=CALL.find(c=>t>=c[0]&&t<c[1]+.2);if(!c)return;
+  const a=Math.min(cl(0,(t-c[0])/.14,1),cl(0,(c[1]+.2-t)/.2,1)),L=cl(20,.05*W,80),ts2=cl(26,.036*W,52),ss=cl(14,.014*W,20);let y=H-cl(28,.09*H,96)-(1-a)*12;
+  x.setTransform(pr,0,0,pr,0,0);x.globalAlpha=a;x.textBaseline='alphabetic';x.shadowColor='#000c';x.shadowBlur=18;x.shadowOffsetY=2;
+  x.fillStyle='#c3cad2';x.font='400 '+ss+'px Inter,Arial,sans-serif';x.fillText(c[4],L,y-ss*.3);y-=ss*1.5+8;
+  x.fillStyle='#e6eaee';x.font='700 '+ts2+'px "Inter Tight",Inter,Arial,sans-serif';x.fillText(c[3],L,y-ts2*.12,W-2*L);y-=ts2*1.05+10;
+  x.fillStyle='#2ee6d6';x.fillRect(L,y-7,34,2);x.font='600 13px Inter,Arial,sans-serif';if('letterSpacing' in x)x.letterSpacing='2.9px';x.fillText(c[2].toUpperCase(),L+46,y-2);if('letterSpacing' in x)x.letterSpacing='0px';
+  x.shadowColor='transparent';
+}
+$('#bShow').onclick=()=>startShow();
+$('#bRec').onclick=()=>{if(window.MediaRecorder&&cv.captureStream)startShow(true);else{$('#bRec').textContent='Recording not supported here';$('#bRec').disabled=true}};
+const hi=new T.Color(0xff4d5e);
+function clearSel(){if(!st.sel)return;reg[st.sel].forEach(m=>{if(m.userData.orig){m.material=m.userData.orig;delete m.userData.orig}})}
+function select(id){
+  const again=st.sel===id;clearSel();st.sel=again?null:id;
+  document.querySelectorAll('.part').forEach(b=>b.setAttribute('aria-pressed',!again&&b.dataset.p===id));
+  if(again)return;
+  if(id==='mon'&&!st.desk)$('#bScene').click();
+  if(!['case','mon','psu','hdd'].includes(id)&&st.glass)$('#bGlass').click();
+  if(['psu','hdd'].includes(id)&&st.panel)$('#bPanel').click();
+  const bb=new T.Box3();
+  reg[id].forEach(m=>{if(id!=='case'&&m.material&&m.material.emissive&&!m.isInstancedMesh){m.userData.orig=m.material;m.material=m.material.clone();m.material.emissive=hi.clone();m.material.emissiveIntensity=.12}
+    if(m.isInstancedMesh){m.geometry.computeBoundingBox();const b=new T.Box3(),q=new T.Matrix4();for(let i=0;i<m.count;i++){m.getMatrixAt(i,q);bb.union(b.copy(m.geometry.boundingBox).applyMatrix4(q.premultiply(m.matrixWorld)))}}else bb.expandByObject(m)});
+  const c=bb.getCenter(new T.Vector3()),sz=bb.getSize(new T.Vector3()).length(),a=pc.rotation.y-Math.PI;
+  const dir=['psu','hdd'].includes(id)?V(-.88,.3,.38).applyAxisAngle(YU,a):(['case','mon'].includes(id)?cam.position.clone().sub(ctl.target).normalize():V(.88,.3,.38).applyAxisAngle(YU,a));
+  fly(c.clone().add(dir.multiplyScalar(Math.max(sz*1.7,380))),c);
+}
+document.querySelectorAll('.part').forEach(b=>b.onclick=()=>select(b.dataset.p));
+// hover: CAD meshes are skipped for speed; the case's box answers when nothing inside is hit
+const ray=new T.Raycaster(),mp=new T.Vector2(),names=Object.fromEntries(PARTS.map(p=>[p.id,p.name]));
+const pick=[];let lastPick=0;
+cv.addEventListener('pointermove',e=>{
+  if(e.pointerType!=='mouse')return;const now=performance.now();if(now-lastPick<60)return;lastPick=now;
+  const r=cv.getBoundingClientRect();mp.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(mp,cam);
+  if(!pick.length)S.traverse(o=>{if(o.isMesh&&o.userData.part&&!o.userData.cad)pick.push(o)});
+  const hit=ray.intersectObjects(pick,false).find(h=>{let o=h.object;while(o){if(!o.visible)return false;o=o.parent}return true});
+  let name=hit?names[hit.object.userData.part]:null;
+  if(!name&&reg.case.length&&ray.ray.intersectsBox(new T.Box3().setFromObject(cad)))name=names.case;
+  if(name){tip.style.display='block';tip.textContent=name;tip.style.left=(e.clientX-r.left)+'px';tip.style.top=(e.clientY-r.top)+'px'}else tip.style.display='none'});
+cv.addEventListener('pointerleave',()=>tip.style.display='none');
+// loop
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,col=new T.Color();
+const ez=t=>t<.5?4*t*t*t:1-((-2*t+2)**3)/2;
+let last=0;
+function loop(now){requestAnimationFrame(loop);
+  const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
+  let ts=null;
+  if(show){ts=showClock(now);if(au)SND.pump(au);
+    if(ts==null||show.rec&&ts>=LOOP){if(fin)fin.fade.value=0;if(ts>=LOOP+.25){if(rec)rec.save=true;stopShow()}}   // a recording ends on black
+    else{if(show.rec&&!rec)recStart();showAt(ts)}}
+  else{
+    if(tw){const k=Math.min(1,(now-tw.s)/tw.ms),e=ez(k);cam.position.lerpVectors(tw.p0,tw.p1,e);ctl.target.lerpVectors(tw.t0,tw.t1,e);if(k===1)tw=null}
+    rgbK+=((st.rgb?1:0)-rgbK)*Math.min(1,dt*7);ctl.update();
+  }
+  const anim=show||!reduce,t=anim?now/1000:0,g=(.03+.97*rgbK)*(1+beatK);
+  if(anim)spinners.forEach((r,i)=>r.rotation.z+=(6.6+(i%4)*.6)*dt);
+  if(ledGeo){const c=ledGeo.attributes.color;for(let i=0;i<ledS.length;i++){col.setHSL(((ledS[i]*1.6-t*.12+sweep.ph)%1+1)%1,1,.5);c.setXYZ(i,col.r,col.g,col.b)}c.needsUpdate=true}
+  MAT.led.color.setScalar((.12+(LEDK-.12)*rgbK)*(1+.5*beatK));
+  glowMats.forEach((m,i)=>{const d=m.userData.glow;(d.em?m.emissive:m.color).setHSL(((d.h+Math.sin(t*.6+i)*.04+sweep.ph+sweep.amp*i*.035)%1+1)%1,d.s,d.l).multiplyScalar(d.k*g)});
+  glows.forEach((l,i)=>{l.color.setHSL((l.userData.h+sweep.ph+sweep.amp*i*.1)%1,1,.55);l.intensity=1.3*rgbK*(1+beatK)});
+  dome.position.copy(cam.position);R.shadowMap.needsUpdate=true;
+  if(!st.desk)renderRefl();
+  if(comp)comp.render();else R.render(S,cam);
+  if(rec&&show)recFrame(ts)}
+requestAnimationFrame(loop);
+}
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,91 @@
+---
+name: pc-showcase
+description: Build a rotatable 3D showcase web page of the user's own PC, from the case maker's real CAD file plus hand-built parts sized from specs. Use when the user asks for a 3D model, 3D showcase or 3D page of their PC or PC build.
+---
+
+# Make a 3D showcase of the user's PC
+
+You end with one web page: the user's real case, their parts inside at real sizes, studio lighting, RGB, spinning fans and a Showcase camera tour. Work through the steps in order. Ask the user before every download.
+
+The repo's starting point is `viewer/index.html`, which shows the example build in `examples/o11d-evo-rgb`. You will adapt that page to the user's PC.
+
+## 1. Read the parts list
+
+Run `scripts/detect_parts.ps1` in PowerShell:
+
+```
+powershell -ExecutionPolicy Bypass -File scripts\detect_parts.ps1
+```
+
+It reads the board, CPU, GPU, RAM, drives and monitors, plus fan and RGB software (iCUE, L-Connect, FanControl, SignalRGB). Windows cannot see the **case**, the **power supply** or the **CPU cooler**, and usually not the fan models. Ask the user for those, one question at a time. Also ask:
+- the case colour and whether it uses a reversed or standard layout
+- where each fan group sits (top, side, bottom, rear) and how many
+
+For the GPU, the PCI `SUBSYS` vendor id tells you the board partner (for example PNY, ASUS, MSI). Look up that exact card's length, height, slot count and fan count on the maker's spec page.
+
+## 2. Find the case maker's CAD file
+
+Search the case maker's product page for a CAD, 3D or STEP download. Many makers publish one (Lian Li does for the O11D EVO RGB). Tell the user what you found and ask before you download it. Read any terms on the download page and tell the user about them.
+
+If there is no CAD file, build a plain case from the maker's published dimensions (outer size, glass panels, fan mounts) and say so.
+
+Keep the CAD file and everything made from it out of git. `.gitignore` already blocks them.
+
+## 3. Convert the case
+
+```
+python -m venv .venv
+.venv\Scripts\python -m pip install -r scripts\requirements.txt
+.venv\Scripts\python -I scripts\convert_case.py "path\to\case.stp" --out viewer
+```
+
+This runs cascadio (STEP to GLB), then trimesh (drops parts under 20 mm such as screws and rivets, scales to mm, and merges the rest into the groups the viewer knows: `glass`, `led`, `rubber`, `alu`, `mesh`, `steel`, `panel`, `under`), then gltfpack (`-cc -kn -km`). Add `--b64` to also write `case.b64.txt` for hosts that refuse `.glb`.
+
+The default grouping guesses from part names. Each maker names parts differently, so check the result:
+1. Run `scripts/inspect_case.py build/case_raw.glb --min-mm 20` and read the names.
+2. Write a rules file like `examples/o11d-evo-rgb/case_rules.json` for this case (which names are glass, LED strips, the removable panel, screws).
+3. Re-run `convert_case.py --skip-step --rules your_rules.json`.
+
+## 4. Find the mounting points
+
+Use `inspect_case.py` again to find the motherboard tray and standoffs, the PCIe slot openings, the PSU bay, the drive cage and the fan brackets. Write down each one in mm in the page's coordinates. Reversed-layout cases are flipped upside down: rotate the case group by 180° around Z and keep the feet and bottom I/O in an `under` group, as the example does.
+
+## 5. Build and place the parts
+
+**Before this step:** building part models in three.js is the hardest step in this kit. If you are not running a top model, tell the user their parts may look rough, and offer to hand this step to a stronger model or subagent. The original build used Fable on medium effort; its first round of parts with a weaker setup came out rough.
+
+In `viewer/index.html`:
+- Replace the `PARTS` list with the user's parts (names and one-line specs).
+- Each part has its own section (`// ---------- motherboard`, `CPU cooler`, `GPU`, `rear chamber: PSU and HDD`, `fans`). Resize each to the real part: GPU length, height and slots; board form factor (ATX 305 × 244 mm, mATX 244 × 244 mm, ITX 170 × 170 mm); RAM height; cooler height and tower count; 120 or 140 mm fans.
+- Place each part on its mounting point from step 4.
+- Fans: `putFan(kind, part, x, y, z, axis)`. Count and place them to match the user's answer.
+- Change the `case` sidebar note, the title and the `CALL` callouts in the Showcase to the user's parts.
+- Remove the example's desk scene monitors or rebuild them from the monitors step 1 found.
+
+## 6. Build and check the page
+
+Serve the folder (browsers block `fetch` from `file://`):
+
+```
+cd viewer
+python -m http.server 8765
+```
+
+Open `http://127.0.0.1:8765/index.html`. Take a screenshot of each camera view (Three-quarter, Front, Glass side, Back, Top), run the Showcase once, and read the browser console for errors. Fix what looks wrong and check again.
+
+## 7. Share it
+
+Ask the user where it should live: a local folder, GitHub Pages, or a Claude artifact. Remember the case model belongs to its maker: only publish it if the user is fine with that after reading the maker's terms.
+
+## Showcase music
+
+The kit ships with no song. If the user wants music, they pick a track they have the right to use. Put it next to the page as `song.mp3` and set the `#credit` text. The Showcase timing (`BAR`, `OFF` and the `KT` kick and `ST` accent onset lists) was measured from the original build's song. Re-measure them for the new song with a beat tracker (for example librosa onset detection) so the cuts land on its beats. With no song, the Showcase runs silent on the frame clock.
+
+## Lessons from the original build
+
+- **No normals in the CAD model.** The converted case rendered pure black. The page computes normals at load with a hard-edge split (40°, 20° for glass): see `creaseNormals`.
+- **Tone mapping ran twice.** With bloom on three.js r147 it crushed the darks. Tone map once, in the final pass.
+- **Claude artifacts don't serve `.glb`.** Use `--b64` and ship `case.b64.txt`. The page tries `case.glb` first, then the base64 copy.
+- **CAD part names are the only clue** to what each part is. Read them and map them by hand.
+- **iPhone silent switch mutes web audio.** Set the audio session to playback and loop a silent clip before the music starts. The page already does this.
+- **Page downloads are blocked in artifacts.** The Record button needs the artifact downloads permission there.
