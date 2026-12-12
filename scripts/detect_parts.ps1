@@ -1,6 +1,6 @@
 # detect_parts.ps1 - read everything Windows can tell about this PC, for the 3D showcase.
 #
-# Agents run this themselves. From PowerShell:
+# Agents run this themselves when their shell is on this PC. From PowerShell:
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\detect_parts.ps1
 # From Git Bash (Claude Code's shell on Windows):
 #   powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/detect_parts.ps1
@@ -11,7 +11,14 @@
 # keeps only the VID:PID part of USB device ids (the rest of an id can hold a serial number).
 # Written for Windows PowerShell 5.1 (built into Windows 10 and 11); also runs in PowerShell 7.
 
-param([string]$Out = (Join-Path (Split-Path $PSScriptRoot -Parent) 'build\parts.json'))
+# If the agent's shell is not on this PC (for example a Linux sandbox), the user runs it once
+# by hand with -Clipboard and pastes the result into the chat. See SKILL.md step 1.
+param([string]$Out, [switch]$Clipboard)
+if (-not $Out) {
+  # Inside the repo: <repo>\build\parts.json. Run on its own: parts.json in the current folder.
+  if ((Split-Path $PSScriptRoot -Leaf) -eq 'scripts') { $Out = Join-Path (Split-Path $PSScriptRoot -Parent) 'build\parts.json' }
+  else { $Out = Join-Path (Get-Location) 'parts.json' }
+}
 
 $ErrorActionPreference = 'SilentlyContinue'
 function Clean($s) {
@@ -134,7 +141,9 @@ $r.stillNeeded = @($missing)
 # ---- write the JSON and print a short summary
 $dir = Split-Path $Out -Parent
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
-$r | ConvertTo-Json -Depth 6 | Set-Content -Path $Out -Encoding UTF8
+$json = $r | ConvertTo-Json -Depth 6
+$json | Set-Content -Path $Out -Encoding UTF8
+if ($Clipboard) { $json | Set-Clipboard; "Copied the parts list to the clipboard. Paste it into the chat with your agent." }
 
 "Wrote $Out"
 "Board:    $($r.board.maker) $($r.board.model)"
