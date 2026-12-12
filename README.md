@@ -36,7 +36,9 @@ scripts/
   inspect_case.py                     lists case parts with size and position, to find mounting points
   requirements.txt                    cascadio, trimesh, numpy
 viewer/
-  index.html                          the showcase page (three.js), with the example build's parts
+  index.html, main.js                 the showcase page (three.js r187, ES modules)
+  build.json                          this build: names, parts list, case file, music timing, Showcase shots
+  parts/*.js                          one file per hand-built part (fans, board, RAM, SSD, cooler, GPU, cables, PSU)
 examples/o11d-evo-rgb/
   case_rules.json                     part-name rules for Lian Li's CAD file
   README.md                           where to get that case's CAD file, and how the example was built
@@ -49,8 +51,8 @@ examples/o11d-evo-rgb/
 
 ## Status
 
-- **v0.1 (now):** the pipeline and the viewer from the original build. The viewer uses three.js r147 (2022) as script tags, and the part models live inside `viewer/index.html`.
-- **Next:** a rewrite of the viewer for current three.js with ES modules, with the part models split into their own files and a `build.json` the agent fills in per PC. That will land as a pull request that replaces `viewer/`.
+- **v0.2 (now):** the viewer runs on current three.js (r187) as ES modules, with each part model in its own file under `viewer/parts/` and the build's details in `viewer/build.json`.
+- **v0.1:** the pipeline and the viewer from the original build, on three.js r147 (2022) script tags.
 - Parts detection is Windows only for now. Mac and Linux come later.
 
 ## Licence
