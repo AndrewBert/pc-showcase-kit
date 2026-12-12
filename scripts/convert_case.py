@@ -10,6 +10,7 @@ Steps (the same ones used for the original O11D EVO RGB build):
 
 Usage:
   python -I scripts/convert_case.py CASE.stp --out viewer/ [--rules examples/o11d-evo-rgb/case_rules.json]
+  python -I scripts/convert_case.py --skip-step --rules my_rules.json   (regroup without re-reading the STEP)
 
 Needs: pip install -r scripts/requirements.txt, and Node.js (for npx gltfpack).
 The STEP file and everything made from it stay on your machine: never commit them.
@@ -45,9 +46,12 @@ def load_rules(path):
 
 def classify(name, size_mm, rules):
     u = name.upper()
+    # trimesh gives repeated names a suffix (BL, BL_1, BL_2), so "^BL$" would miss the second panel.
+    # Match the name as it is and without that suffix.
+    base = re.sub(r"_\d+$", "", u)
     group = rules["default"]
     for rx, g in rules["_compiled"]:
-        if rx.search(u):
+        if rx.search(u) or rx.search(base):
             group = g
             break
     if group == "drop":
@@ -59,8 +63,15 @@ def classify(name, size_mm, rules):
 
 def step_to_glb(step, raw_glb, tol):
     import cascadio
+    if not os.path.isfile(step):
+        sys.exit(f"STEP file not found: {step}")
+    # Remove the last run's output first, so a failed conversion can't silently reuse an old model.
+    if os.path.exists(raw_glb):
+        os.remove(raw_glb)
     print(f"[1/3] cascadio: {step} -> {raw_glb} (tolerance {tol})", flush=True)
-    cascadio.step_to_glb(step, raw_glb, tol_linear=tol, tol_angular=tol)
+    rc = cascadio.step_to_glb(step, raw_glb, tol_linear=tol, tol_angular=tol)
+    if rc or not os.path.isfile(raw_glb):
+        sys.exit(f"cascadio could not convert {step} (code {rc}). Is it a STEP file (.stp/.step)?")
 
 def group_parts(raw_glb, out_glb, rules):
     import trimesh
@@ -105,15 +116,18 @@ def pack(in_glb, out_glb, simplify):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("step", help="the case maker's STEP file (.stp/.step)")
+    ap.add_argument("step", nargs="?", help="the case maker's STEP file (.stp/.step); not needed with --skip-step")
     ap.add_argument("--out", default="viewer", help="folder for case.glb (default: viewer)")
     ap.add_argument("--work", default="build", help="folder for in-between files (default: build)")
     ap.add_argument("--rules", help="JSON file of part-name rules (see examples/o11d-evo-rgb/case_rules.json)")
     ap.add_argument("--tol", type=float, default=0.5, help="cascadio tessellation tolerance (default 0.5)")
     ap.add_argument("--simplify", type=float, default=0, help="optional gltfpack -si ratio, e.g. 0.5")
     ap.add_argument("--b64", action="store_true", help="also write case.b64.txt (for hosts that refuse .glb)")
-    ap.add_argument("--skip-step", action="store_true", help="reuse build/case_raw.glb")
+    ap.add_argument("--skip-step", action="store_true",
+                    help="reuse the raw model from the last run (build/case_raw.glb), e.g. after changing --rules")
     a = ap.parse_args()
+    if not a.step and not a.skip_step:
+        ap.error("give the STEP file, or --skip-step to reuse the last raw model")
     os.makedirs(a.work, exist_ok=True)
     os.makedirs(a.out, exist_ok=True)
     raw = os.path.join(a.work, "case_raw.glb")
@@ -121,9 +135,12 @@ def main():
     final = os.path.join(a.out, "case.glb")
     if not a.skip_step:
         step_to_glb(a.step, raw, a.tol)
+    elif not os.path.isfile(raw):
+        sys.exit(f"--skip-step needs {raw} from an earlier run: run once with the STEP file first")
     group_parts(raw, grouped, load_rules(a.rules))
     pack(grouped, final, a.simplify)
-    print(f"done: {final} ({os.path.getsize(final)/1048576:.1f} MB)")
+    size = os.path.getsize(final)
+    print(f"done: {final} ({size/1048576:.1f} MB)" if size >= 1048576 else f"done: {final} ({size/1024:.0f} KB)")
     if a.b64:
         p = os.path.join(a.out, "case.b64.txt")
         with open(final, "rb") as f, open(p, "w") as o:

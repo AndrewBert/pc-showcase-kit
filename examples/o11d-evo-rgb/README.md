@@ -14,6 +14,8 @@ python -m venv .venv
 .venv\Scripts\python -I scripts\convert_case.py "path\to\LIAN LI_O11D EVO RGB.stp" --out viewer --rules examples\o11d-evo-rgb\case_rules.json
 ```
 
+On a Mac or Linux, use `python3` and `.venv/bin/python`. If the download is a `.zip`, unzip it outside the repo first.
+
 On the original build this gave 257 parts and about 1M triangles from cascadio. After dropping screws and grouping, gltfpack made a 1.5 MB model with no visible loss.
 
 ## Notes from this case

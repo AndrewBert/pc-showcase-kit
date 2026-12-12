@@ -1,3 +1,5 @@
-cascadio
-trimesh
-numpy
+# Tested Dec 2026 with Python 3.13: cascadio 0.1.1, trimesh 4.12 and 5.2, numpy 1.26 and 2.5.
+# cascadio ships wheels for Python 3.9+ on Windows x64, macOS and Linux (no Windows on ARM).
+cascadio>=0.1.1,<0.2
+trimesh>=4.0,<6
+numpy>=1.26
