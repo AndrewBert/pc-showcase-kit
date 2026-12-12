@@ -4,7 +4,7 @@ The showcase page. It shows the example build in `examples/o11d-evo-rgb` until y
 
 ```
 index.html        the page: layout, styles, buttons. Rarely needs changes
-main.js           the engine: renderer, studio lighting, case loading, desk scene, Showcase tour, recording
+main.js           the engine: renderer, studio lighting, case loading, Showcase tour, recording
 build.json        this build: title, part list, sidebar note, case files and placement, music timing, Showcase shots and captions
 parts/            one file per hand-built part, run in this order by main.js:
   fans.js           case fans, plus the fan builder the cooler and GPU reuse
