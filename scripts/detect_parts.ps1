@@ -11,9 +11,9 @@
 # keeps only the VID:PID part of USB device ids (the rest of an id can hold a serial number).
 # Written for Windows PowerShell 5.1 (built into Windows 10 and 11); also runs in PowerShell 7.
 
-# If the agent's shell is not on this PC (for example a Linux sandbox), the user runs it once
-# by hand with -Clipboard and pastes the result into the chat. See SKILL.md step 1.
-param([string]$Out, [switch]$Clipboard)
+# If the agent's shell is a sandbox (Cowork), it opens this PC's PowerShell with computer use and
+# runs the script there; build\parts.json lands in the shared repo folder. See SKILL.md step 1.
+param([string]$Out)
 if (-not $Out) {
   # Inside the repo: <repo>\build\parts.json. Run on its own: parts.json in the current folder.
   if ((Split-Path $PSScriptRoot -Leaf) -eq 'scripts') { $Out = Join-Path (Split-Path $PSScriptRoot -Parent) 'build\parts.json' }
@@ -143,7 +143,6 @@ $dir = Split-Path $Out -Parent
 if (-not (Test-Path $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
 $json = $r | ConvertTo-Json -Depth 6
 $json | Set-Content -Path $Out -Encoding UTF8
-if ($Clipboard) { $json | Set-Clipboard; "Copied the parts list to the clipboard. Paste it into the chat with your agent." }
 
 "Wrote $Out"
 "Board:    $($r.board.maker) $($r.board.model)"

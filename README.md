@@ -21,6 +21,8 @@ Use the strongest model you have for the 3D steps. This kit was built with **Fab
    ```
 3. Say: `make a 3D showcase of my PC`.
 
+Use Claude Code: the `claude` command in a terminal, or the Code tab in the Claude desktop app. Its shell runs on your PC, so it can scan your parts by itself. Cowork in the desktop app works in a Linux sandbox that can't see your hardware: there the scan works only if Claude has computer use turned on.
+
 The agent follows [`.claude/skills/pc-showcase/SKILL.md`](.claude/skills/pc-showcase/SKILL.md). Other agents start from [`AGENTS.md`](AGENTS.md), which points to the same file.
 
 The agent scans your PC itself first: board, CPU, GPU, RAM kit, drives, monitors, and any AIO cooler, fan or RGB hub, or power supply that talks over USB. It saves the result to `build/parts.json`, which stays on your machine. Then it asks you only for what the scan couldn't find, usually the case and the power supply. A photo of your PC with the lights on answers most of those questions at once. It asks before it downloads anything.

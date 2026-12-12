@@ -11,17 +11,14 @@ The repo's starting point is `viewer/` (the page, `build.json` for the build's d
 
 ## 1. Read the parts list
 
-**You run the scan yourself, first, before you ask the user anything.** Do not ask the user to run commands, copy output, open System Information or click through apps (the one exception is the single paste below, when your shell isn't on their PC). Do not drive app windows with computer use for this step: some of them (CPU-Z among them) don't respond to it.
+**You run the scan yourself, first, before you ask the user anything.** Never ask the user to run a command, paste anything, open System Information or click through apps. Do not drive admin app windows (CPU-Z, L-Connect) with computer use: they ignore its clicks.
 
-First check where your shell runs: `uname -s` prints `MINGW64…` or `MSYS…` in Git Bash on Windows, and `command -v powershell.exe` finds PowerShell. If it prints `Linux` or `Darwin`, or there is no `powershell.exe`, your shell is in a sandbox, not on the user's PC, and the scan can't see their parts. Then this is the one step you hand over, as a single paste. Ask the user to open PowerShell on the PC and paste this line, then paste the result back to you:
+First check that your shell is on the user's PC: `uname -s` prints `MINGW64…` or `MSYS…` in Git Bash on Windows, and `command -v powershell.exe` finds PowerShell. If it prints `Linux` or `Darwin`, or there is no `powershell.exe`, you are in a sandbox (Cowork in the Claude desktop app works this way) and the scan can't see the user's parts from there. Then:
 
-```
-irm https://raw.githubusercontent.com/AndrewBert/pc-showcase-kit/main/scripts/detect_parts.ps1 -OutFile $env:TEMP\detect_parts.ps1; powershell -NoProfile -ExecutionPolicy Bypass -File $env:TEMP\detect_parts.ps1 -Clipboard
-```
+1. **If you have computer use,** run the scan through the PC's own PowerShell. In File Explorer, open the repo folder, click the address bar, type `powershell` and press Enter: a normal (not admin) PowerShell window opens in that folder. Type `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\detect_parts.ps1` and press Enter. The script writes `build\parts.json` into the repo folder, which is your attached workspace folder, so read it from there with your file tools. Close the window when it's done.
+2. **If you don't,** stop and tell the user in one line that the parts scan needs Claude Code, which runs on their PC: the Code tab in the Claude desktop app, or the `claude` command in a terminal, opened in this repo folder. Don't fall back to asking them for each part.
 
-It downloads the script to their temp folder, runs it, and copies the parts list to the clipboard. Tell them it only reads, needs no admin rights, and leaves out serial numbers. Then carry on below with the pasted JSON as if you had read `build/parts.json`. From a sandbox you can't open the settings files or run CPU-Z or OpenRGB, so skip steps 1 to 3 under "Filling the gaps" and go straight to the photo.
-
-Otherwise, run the scan script with your shell tool. From Git Bash (Claude Code's shell on Windows), use forward slashes:
+If your shell is on the PC, run the scan script with your shell tool. From Git Bash (Claude Code's shell on Windows), use forward slashes:
 
 ```
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/detect_parts.ps1
@@ -46,7 +43,7 @@ Look up each part you found on its maker's spec page: the GPU's length, height, 
 
 Work through `stillNeeded` in this order. Stop for a part as soon as you have it.
 
-1. **Settings files.** For RGB colours, fans and the cooler, read the files in `settingsFiles` first.
+1. **Settings files.** For RGB colours, fans and the cooler, read the files in `settingsFiles` first. From a sandbox you can't open these paths or run the tools in steps 2 and 3, so go straight to the photo.
 2. **OpenRGB, if installed** (`tools.openrgb`): `"<path>" --noautoconnect --list-devices` lists the RGB devices it can see. It may ask for admin rights; if Windows shows a prompt, tell the user it is OpenRGB reading their devices.
 3. **CPU-Z, only for a blank RAM part number or a blank board name.** If it is installed (`tools.cpuz`), run it in its no-window report mode: `"<path>" -txt=<full path>\build\cpuz` writes a text report (look for `cpuz.txt` there, or in CPU-Z's own folder). It needs admin rights, so Windows shows the user one prompt to allow. If CPU-Z is not installed, ask before you download the zip from cpuid.com. Don't use HWiNFO for this: its command-line reports need the paid Pro version.
 4. **One photo.** Ask once for a photo of the PC with the glass side facing the camera and the lights on. One photo answers the case, case colour, layout, cooler, fan count and positions, and RGB colours together. Do this before you ask about those parts one by one. For a moving lighting effect, a screenshot of the effect's screen in their RGB app (name, colours, speed) beats any description.
@@ -134,4 +131,4 @@ The kit ships with no song. If the user wants music, they pick a track they have
 
 ## Lessons from the first outside test
 
-- **The parts step took most of a 30-minute run.** The agent's shell was a Linux sandbox, so the scan couldn't run. It asked the user to do steps by hand, fell back to System Information, had the user install CPU-Z and click its tabs (computer use couldn't drive that admin window), guessed the RAM stick count from the total, and searched email for the power supply. The scan now writes `build/parts.json` and lists what is still missing, it has a one-paste mode for a sandboxed shell, and step 1 gives one fallback order.
+- **The parts step took most of a 30-minute run.** The agent's shell was a Linux sandbox, so the scan couldn't run. It asked the user to do steps by hand, fell back to System Information, had the user install CPU-Z and click its tabs (computer use couldn't drive that admin window), guessed the RAM stick count from the total, and searched email for the power supply. The scan now writes `build/parts.json` and lists what is still missing, step 1 says how to run it from a sandbox without the user's hands, and it gives one fallback order.
