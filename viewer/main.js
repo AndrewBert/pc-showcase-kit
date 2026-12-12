@@ -12,10 +12,10 @@ const MUSIC=(BUILD&&BUILD.music)||{},CASE=Object.assign({glb:'case.glb',b64:'cas
 const SHARE=document.body.dataset.mode==='share';
 if(!MUSIC.mp3&&!MUSIC.b64)document.body.classList.add('nomusic');
 // three.js r187 as ES modules. Loaded with import() so a failed download can say so on screen
-let T=null,OrbitControls,GLTFLoader,UnrealBloomPass,ShaderPass,MeshoptDecoder;
-try{[T,{OrbitControls},{GLTFLoader},{UnrealBloomPass},{ShaderPass},{MeshoptDecoder}]=await Promise.all([import('three'),
+let T=null,OrbitControls,GLTFLoader,UnrealBloomPass,ShaderPass,GTAOPass,MeshoptDecoder;
+try{[T,{OrbitControls},{GLTFLoader},{UnrealBloomPass},{ShaderPass},{GTAOPass},{MeshoptDecoder}]=await Promise.all([import('three'),
   import('three/addons/controls/OrbitControls.js'),import('three/addons/loaders/GLTFLoader.js'),import('three/addons/postprocessing/UnrealBloomPass.js'),
-  import('three/addons/postprocessing/ShaderPass.js'),import('three/addons/libs/meshopt_decoder.module.js')])}catch(e){T=null;console.error(e)}
+  import('three/addons/postprocessing/ShaderPass.js'),import('three/addons/postprocessing/GTAOPass.js'),import('three/addons/libs/meshopt_decoder.module.js')])}catch(e){T=null;console.error(e)}
 {
 const PARTS=BUILD?BUILD.parts.map(p=>Object.assign({c:p.color},p)):[];
 const $=s=>document.querySelector(s);
@@ -58,14 +58,36 @@ const pm=new T.PMREMGenerator(R);S.environment=pm.fromScene(studioEnv(),.025).te
 const cam=new T.PerspectiveCamera(32,1,10,60000);
 const ctl=new OrbitControls(cam,cv);ctl.enableDamping=true;ctl.dampingFactor=.08;ctl.minDistance=200;ctl.maxDistance=9000;ctl.autoRotateSpeed=1.4;
 // post: the renderer's own HDR chain (r18x): scene (4x MSAA, half float) -> bloom -> vignette + fade -> ACES + dither + sRGB
-let fin=null;
+let fin=null,ao=null,bloomFx=[];
 if(HDR)try{
   const grade=new ShaderPass({uniforms:{tDiffuse:{value:null},fade:{value:1},vig:{value:.42}},
    vertexShader:'varying vec2 vUv;void main(){vUv=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
    fragmentShader:`uniform sampler2D tDiffuse;uniform float fade,vig;varying vec2 vUv;
    void main(){vec3 c=texture2D(tDiffuse,vUv).rgb;vec2 q=vUv-.5;c*=1.-vig*smoothstep(.12,.62,dot(q,q));gl_FragColor=vec4(c*fade,1.);}`});
-  R.setEffects([new UnrealBloomPass(new T.Vector2(4,4),.5,.55,1.1),grade]);fin=grade.uniforms;
-}catch(e){fin=null;console.warn('post effects off',e)}
+  bloomFx=[new UnrealBloomPass(new T.Vector2(4,4),.5,.55,1.1),grade];fin=grade.uniforms;
+  // ambient occlusion (GTAO): soft contact shading where parts meet (RAM in its slots, cables, fins, the case on the floor).
+  // It runs at CSS-pixel resolution (half res on a 2x phone), skips see-through things that write no depth (the glass, the floor shadows, light halos), and switches itself off on a slow device
+  try{ao=new GTAOPass(S,cam,4,4,undefined,{radius:250,thickness:250,distanceExponent:2,distanceFallOff:1,scale:1.6,samples:16},{radius:6,lumaPhi:10,depthPhi:2,normalPhi:3});
+    ao.blendIntensity=1;ao.normalMaterial.side=T.DoubleSide;   // some meshes are only seen from inside (the curved monitor face)
+    // glowing things (fan rings, LEDs, screens) are their own light, so occlusion fades out on bright pixels and the RGB stays as bright as before
+    const bm=ao.blendMaterial;bm.uniforms.tScene={value:null};
+    bm.fragmentShader=`uniform float intensity;uniform sampler2D tDiffuse,tScene;varying vec2 vUv;
+    void main(){vec4 a=texture2D(tDiffuse,vUv);float l=dot(texture2D(tScene,vUv).rgb,vec3(.2126,.7152,.0722));
+     gl_FragColor=vec4(mix(vec3(1.),a.rgb,intensity*(1.-smoothstep(.25,1.2,l))),a.a);}`;bm.needsUpdate=true;
+    const rn=ao.render.bind(ao);ao.render=(r,w,rb,d)=>{bm.uniforms.tScene.value=rb.texture;rn(r,w,rb,d)};const sz=ao.setSize.bind(ao);ao.setSize=(w,h)=>{const k=Math.max(1,R.getPixelRatio());sz(Math.max(1,w/k|0),Math.max(1,h/k|0))};
+    const hide=[],ov=ao._overrideVisibility.bind(ao),rv=ao._restoreVisibility.bind(ao);
+    ao._overrideVisibility=()=>{ov();S.traverse(o=>{if(o.visible&&(o.isMesh||o.isSprite)&&o.material&&(o.material.transparent&&!o.material.depthWrite||o===dome)){o.visible=false;hide.push(o)}})};
+    ao._restoreVisibility=()=>{rv();hide.forEach(o=>o.visible=true);hide.length=0};
+  }catch(e){ao=null;console.warn('ambient occlusion off',e)}
+  R.setEffects(ao?[ao,...bloomFx]:bloomFx);
+}catch(e){fin=null;ao=null;bloomFx=[];console.warn('post effects off',e)}
+// a slow device drops the ambient occlusion pass after its first few seconds of frames, so a phone keeps a smooth spin
+// ?ao=on keeps it, ?ao=off turns it off
+const AOQ=new URLSearchParams(location.search).get('ao');if(AOQ==='off'&&ao){R.setEffects(bloomFx);ao=null}
+const aoWatch={n:0,t:0,done:!ao||AOQ==='on'};
+function aoCheck(dt){if(aoWatch.done||document.hidden||load.isConnected)return;   // count only once the case is in
+  if(++aoWatch.n<=30)return;aoWatch.t+=dt;   // the first frames compile shaders, so they don't count
+  if(aoWatch.n>=120){aoWatch.done=true;if(aoWatch.t/(aoWatch.n-30)>1/40){R.setEffects(bloomFx);ao=null;console.info('ambient occlusion off: slow device')}}}
 // lights: warm key with soft shadows, cool fill, two rims for the edges
 const PI=Math.PI;
 S.add(new T.HemisphereLight(0xdfe8ff,0x15171b,.18*PI));
@@ -436,7 +458,7 @@ const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches,col=new T.Co
 const ez=t=>t<.5?4*t*t*t:1-((-2*t+2)**3)/2;
 let last=0;
 function loop(now){requestAnimationFrame(loop);
-  const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;
+  const dt=Math.min(.1,Math.max(0,(now-last)/1000));last=now;aoCheck(dt);
   let ts=null;
   if(show){ts=showClock(now);if(au)SND.pump(au);
     if(ts==null||show.rec&&ts>=LOOP){if(fin)fin.fade.value=0;if(ts>=LOOP+.25){if(rec)rec.save=true;stopShow()}}   // a recording ends on black
