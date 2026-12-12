@@ -1,0 +1,219 @@
+{
+ "title": "My PC in 3D",
+ "note": "The case is Lian Li's own CAD model (O11D EVO RGB STEP file), flipped upside down the way the EVO mounts in reversed mode, so the graphics card's lettering reads upside down as it does in person. The parts inside are modelled to their makers' published sizes and placed on the case's real standoffs and fan brackets. Tap a part to find it.",
+ "subtitle": "Lian Li O11 Dynamic EVO RGB, black, reversed layout · Ryzen 7 7800X3D · RTX 4080 SUPER",
+ "share": {
+  "title": "Check out my PC",
+  "prefix": "My build · "
+ },
+ "case": {
+  "glb": "case.glb",
+  "b64": "case.b64.txt",
+  "placement": {"reversed": true, "height": 471, "underLift": 18, "offsetX": -9, "turn": 180}
+ },
+ "parts": [
+  {
+   "id": "case",
+   "name": "Lian Li O11 Dynamic EVO RGB",
+   "spec": "Black, reversed layout, front + side tempered glass, 2 ARGB edge strips",
+   "color": "#8a96a3"
+  },
+  {
+   "id": "mb",
+   "name": "MSI B650 GAMING PLUS WIFI",
+   "spec": "ATX, AM5, BIOS 1.90",
+   "color": "#5b6670"
+  },
+  {
+   "id": "cpu",
+   "name": "AMD Ryzen 7 7800X3D",
+   "spec": "8 cores / 16 threads, under the cooler",
+   "color": "#f08a24"
+  },
+  {
+   "id": "cool",
+   "name": "Thermalright Phantom Spirit 120 SE ARGB",
+   "spec": "Dual-tower air cooler, two 120 mm ARGB fans",
+   "color": "#c9d1d9"
+  },
+  {
+   "id": "ram",
+   "name": "G.SKILL Flare X5 2 × 16 GB",
+   "spec": "DDR5-6000 CL30 (F5-6000J3038F16G), slots A2 + B2",
+   "color": "#9aa4ad"
+  },
+  {
+   "id": "gpu",
+   "name": "PNY GeForce RTX 4080 SUPER VERTO OC",
+   "spec": "16 GB, triple fan, top PCIe x16 slot",
+   "color": "#76b900"
+  },
+  {
+   "id": "ssd",
+   "name": "Samsung 990 PRO 2 TB",
+   "spec": "NVMe M.2 with heatsink",
+   "color": "#4f8cff"
+  },
+  {
+   "id": "hdd",
+   "name": "WD Blue 4 TB (WD40EZRZ)",
+   "spec": "3.5\" SATA hard drive, rear chamber cage",
+   "color": "#3d7ee0"
+  },
+  {
+   "id": "psu",
+   "name": "Corsair RM850e",
+   "spec": "850 W, fully modular, rear chamber",
+   "color": "#e8c547"
+  },
+  {
+   "id": "fans",
+   "name": "10 × Lian Li UNI FAN AL120 V2",
+   "spec": "3 top, 3 side, 3 bottom, 1 rear exhaust, L-Connect 3",
+   "color": "#2ee6d6"
+  },
+  {
+   "id": "mon",
+   "name": "Samsung Odyssey G7 32\" + 2 × Lenovo T27h-20",
+   "spec": "Desk scene: the displays Windows reports as connected",
+   "color": "#b38cff"
+  }
+ ],
+ "music": {
+  "mp3": "song.mp3",
+  "b64": "song.b64.txt",
+  "credit": "Music: Brazilian Phonk by alex-morgan (Pixabay)",
+  "bar": 1.90887,
+  "bars": 20,
+  "loop": 38.1775,
+  "offset": 0.01,
+  "drops": [16,48],
+  "flash": [
+   [16,4],
+   [24,0.5],
+   [32,0.5],
+   [40,0.6],
+   [48,2.5],
+   [64,0.5],
+   [72,0.5]
+  ],
+  "kicks": [3.86,4.303,4.812,4.963,5.115,5.298,5.442,7.655,8.1,8.582,8.94,9.1,9.537,9.99,10.508,10.78,10.982,11.418,11.928,12.405,12.922,13.357,13.807,14.312,14.79,15.305,15.742,16.223,16.74,17.18,17.355,17.63,18.145,18.62,19.098,19.543,20.027,20.558,22.94,23.415,23.848,24.24,24.367,24.735,25.323,25.773,26.277,26.755,27.235,27.642,28.055,28.188,28.552,29.142,29.558,30.098,30.54,31.05,31.483,31.872,32.005,32.483,32.958,33.407,33.915,34.333,34.833,35.325,35.69,35.825,36.172,36.297,36.703,37.2,37.725],
+  "accents": [0.48,0.672,0.882,1.155,1.435,1.62,1.845,2.393,2.6,3.035,3.348,3.51,3.76,4.537,5.42,12.42,14.57,16.238,17.192,17.67,20.058,23.87,24.35,26.497,28.642,29.837,30.073,31.983,32.46,34.133,34.845]
+ },
+ "showcase": {
+  "shots": [
+   {
+    "note": "bars 1-4: orbit, then up to the glass through the break",
+    "desk": false,
+    "keys": [
+     [0,0,240,0,25,8,1500],
+     [12,0,236,0,66,11,1280],
+     [16,8,248,-12,86,13,960]
+    ]
+   },
+   {
+    "note": "bar 5, the drop: through the glass to the GPU",
+    "desk": false,
+    "keys": [
+     [16,8,248,-12,86,13,960],
+     [17.5,37,300,-50,100,18,560],
+     [24,37,300,-60,112,14,480]
+    ]
+   },
+   {
+    "note": "bar 7: cooler",
+    "desk": false,
+    "keys": [
+     [24,51,205,-100,84,4,640],
+     [25,51,205,-100,81,3.5,548],
+     [32,48,205,-95,70,2,500]
+    ]
+   },
+   {
+    "note": "bar 9: memory",
+    "desk": false,
+    "keys": [
+     [32,-16,208,-16,19,3,440],
+     [33,-16,208,-16,16,3,384],
+     [40,-16,210,-16,10,2,350]
+    ]
+   },
+   {
+    "note": "bar 11: airflow + RGB sweep, into the break",
+    "desk": false,
+    "keys": [
+     [40,0,228,0,18,6,1050],
+     [41.5,0,230,0,26,7.5,1290],
+     [48,0,236,0,58,11,1350]
+    ]
+   },
+   {
+    "note": "bar 13, the second drop: the desk",
+    "desk": true,
+    "keys": [
+     [48,100,380,-250,18,13,3400],
+     [64,-200,340,-230,2,9,2800]
+    ]
+   },
+   {
+    "note": "bar 17",
+    "desk": true,
+    "keys": [
+     [64,-380,322,-212,-6,8.5,2450],
+     [72,-560,305,-195,-14,8,2050]
+    ]
+   },
+   {
+    "desk": true,
+    "keys": [
+     [72,-620,300,-188,-17,7.6,1900],
+     [80,-820,290,-170,-22,7,1550]
+    ]
+   }
+  ],
+  "captions": [
+   {
+    "beat": 2,
+    "until": 14,
+    "title": "The build",
+    "name": "Lian Li O11 Dynamic EVO RGB",
+    "spec": "Black · reversed layout · AMD Ryzen 7 7800X3D · RTX 4080 SUPER"
+   },
+   {
+    "beat": 17,
+    "until": 23.5,
+    "title": "Graphics",
+    "name": "PNY GeForce RTX 4080 SUPER VERTO OC",
+    "spec": "16 GB, triple fan, top PCIe x16 slot"
+   },
+   {
+    "beat": 25,
+    "until": 31.5,
+    "title": "Processor + cooler",
+    "name": "AMD Ryzen 7 7800X3D",
+    "spec": "Thermalright Phantom Spirit 120 SE ARGB"
+   },
+   {
+    "beat": 33,
+    "until": 39.5,
+    "title": "Memory",
+    "name": "G.SKILL Flare X5 2 × 16 GB",
+    "spec": "DDR5-6000 CL30"
+   },
+   {
+    "beat": 41,
+    "until": 46.5,
+    "title": "Airflow",
+    "name": "10 × Lian Li UNI FAN AL120 V2",
+    "spec": "3 top, 3 side, 3 bottom, 1 rear exhaust, L-Connect 3"
+   },
+   {
+    "beat": 49,
+    "until": 78,
+    "title": "The desk",
+    "name": "Samsung Odyssey G7 32\" + 2 × Lenovo T27h-20",
+    "spec": "Curved 32\" in the middle, a 27\" on each side"
+   }
+  ]
+ }
+}

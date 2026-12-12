@@ -7,7 +7,7 @@ description: Build a rotatable 3D showcase web page of the user's own PC, from t
 
 You end with one web page: the user's real case, their parts inside at real sizes, studio lighting, RGB, spinning fans and a Showcase camera tour. Work through the steps in order. Ask the user before every download.
 
-The repo's starting point is `viewer/index.html`, which shows the example build in `examples/o11d-evo-rgb`. You will adapt that page to the user's PC.
+The repo's starting point is `viewer/` (the page, `build.json` for the build's details and `parts/` for the part models), which shows the example build in `examples/o11d-evo-rgb`. You will adapt that page to the user's PC.
 
 ## 1. Read the parts list
 
@@ -56,21 +56,19 @@ The default grouping guesses from part names. Each maker names parts differently
 
 Use `inspect_case.py` again (on `build\case_raw.glb`) to find the motherboard tray and standoffs, the PCIe slot openings, the PSU bay, the drive cage and the fan brackets. Its numbers are the CAD file's own millimetres, Y up, with the origin wherever the maker put it.
 
-The page doesn't use those numbers as they are: it puts the converted model in a `cad` group (and the feet and bottom I/O in an `under` group) with its own position and rotation. In the example, `cad.position.y=471` and `cad.rotation.z=Math.PI` were set for the O11D EVO in reversed mode. For a new case, set those from the case's bounds (the `bounds mm` line `inspect_case.py` prints) so the case stands on y = 0, then convert each mounting point into the page's coordinates through the same move and rotation, and write it down in mm.
-
-Reversed-layout cases are flipped upside down: rotate the case group by 180° around Z and keep the feet and bottom I/O in an `under` group, as the example does (`under_below_mm` in the rules file). A standard-layout case needs no rotation.
+The page doesn't use those numbers as they are: it puts the converted model in a `cad` group (and the feet and bottom I/O in an `under` group) and moves them by `case.placement` in `viewer/build.json`: `reversed` turns the case 180° around Z (reversed-layout cases are mounted upside down), `height` lifts it so it stands on y = 0, `underLift` lifts the feet and bottom I/O (`under_below_mm` in the rules file), `offsetX` centres it and `turn` faces it to the viewer. The example's values are for the O11D EVO in reversed mode. For a new case, set them from the case's bounds (the `bounds mm` line `inspect_case.py` prints); a standard-layout case uses `reversed: false`. Then convert each mounting point into the page's coordinates through the same move and rotation, and write it down in mm.
 
 ## 5. Build and place the parts
 
 **Before this step:** building part models in three.js is the hardest step in this kit. If you are not running a top model, tell the user their parts may look rough, and offer to hand this step to a stronger model or subagent. The original build used Fable on medium effort; its first round of parts with a weaker setup came out rough.
 
-In `viewer/index.html`:
-- Replace the `PARTS` list with the user's parts (names and one-line specs).
-- Each part has its own section (`// ---------- motherboard`, `CPU cooler`, `GPU`, `rear chamber: PSU and HDD`, `fans`). Resize each to the real part: GPU length, height and slots; board form factor (ATX 305 × 244 mm, mATX 244 × 244 mm, ITX 170 × 170 mm); RAM height; cooler height and tower count; 120 or 140 mm fans.
+The page is split so you change data and part files, not the engine (`viewer/README.md` has the layout):
+- In `viewer/build.json`: the title, subtitle and sidebar `note`; the `parts` list (id, name, one-line spec, colour); the Showcase `captions` for the user's parts. Keep each part's `id` stable: the part files tag their meshes with it.
+- In `viewer/parts/`, one file per part. Resize each to the real part: GPU length, height and slots (`gpu.js`); board form factor (ATX 305 × 244 mm, mATX 244 × 244 mm, ITX 170 × 170 mm) in `motherboard.js`; RAM height (`ram.js`); cooler height and tower count (`cooler.js`); 120 or 140 mm fans (`fans.js`). A part the user doesn't have (no hard drive, say): delete its line in `main.js` and its file.
 - Place each part on its mounting point from step 4.
-- Fans: `putFan(kind, part, x, y, z, axis)`. Count and place them to match the user's answer.
-- Change the `case` sidebar note, the title and the `CALL` callouts in the Showcase to the user's parts.
-- Remove the example's desk scene monitors or rebuild them from the monitors step 1 found.
+- Fans: `putFan(kind, part, x, y, z, axis)` in `fans.js`. Count and place them to match the user's answer.
+- Showcase camera: each entry of `showcase.shots` in `build.json` is a cut, with keys `[beat, target x, y, z, azimuth, elevation, distance]`. Point the GPU, cooler and memory shots at where those parts now sit.
+- Remove the example's desk scene monitors or rebuild them from the monitors step 1 found (`main.js`, `desk scene`).
 
 ## 6. Build and check the page
 
@@ -81,7 +79,7 @@ cd viewer
 python -m http.server 8765
 ```
 
-Open `http://127.0.0.1:8765/index.html`. Take a screenshot of each camera view (Three-quarter, Front, Glass side, Back, Top), run the Showcase once, and read the browser console for errors. Fix what looks wrong and check again.
+Open `http://127.0.0.1:8765/index.html` (add `?share` for the share view). Take a screenshot of each camera view (Three-quarter, Front, Glass side, Back, Top), run the Showcase once, and read the browser console for errors. Fix what looks wrong and check again.
 
 ## 7. Share it
 
@@ -89,12 +87,12 @@ Ask the user where it should live: a local folder, GitHub Pages, or a Claude art
 
 ## Showcase music
 
-The kit ships with no song. If the user wants music, they pick a track they have the right to use. Put it next to the page as `song.mp3` and set the `#credit` text. The Showcase timing (`BAR`, `OFF` and the `KT` kick and `ST` accent onset lists) was measured from the original build's song. Re-measure them for the new song with a beat tracker (for example librosa onset detection) so the cuts land on its beats. With no song, the Showcase runs silent on the frame clock.
+The kit ships with no song. If the user wants music, they pick a track they have the right to use. Put it next to the page as `song.mp3` and set `music.credit` in `build.json`. The Showcase timing in `build.json` `music` (`bar` length, `loop`, `offset`, the `drops` and `flash` beats, and the `kicks` and `accents` onset lists, in seconds) was measured from the original build's song. Re-measure them for the new song with a beat tracker (for example librosa onset detection) so the cuts land on its beats. With no song, the Showcase runs silent on the frame clock.
 
 ## Lessons from the original build
 
 - **No normals in the CAD model.** The converted case rendered pure black. The page computes normals at load with a hard-edge split (40°, 20° for glass): see `creaseNormals`.
-- **Tone mapping ran twice.** With bloom on three.js r147 it crushed the darks. Tone map once, in the final pass.
+- **Tone mapping ran twice.** With bloom on three.js r147 it crushed the darks. Tone map once: the page now lets three's output step do it (`setEffects`), so effect passes must not tone map.
 - **Claude artifacts don't serve `.glb`.** Use `--b64` and ship `case.b64.txt`. The page tries `case.glb` first, then the base64 copy.
 - **CAD part names are the only clue** to what each part is. Read them and map them by hand.
 - **iPhone silent switch mutes web audio.** Set the audio session to playback and loop a silent clip before the music starts. The page already does this.
