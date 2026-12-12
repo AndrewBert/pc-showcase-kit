@@ -33,22 +33,30 @@ Keep the CAD file and everything made from it out of git. `.gitignore` already b
 
 ## 3. Convert the case
 
+Ask before the installs: pip downloads cascadio, trimesh and numpy, and the first run of the converter downloads gltfpack with `npx`. Check `python --version` (3.10 or newer) and `node --version` first.
+
 ```
 python -m venv .venv
 .venv\Scripts\python -m pip install -r scripts\requirements.txt
 .venv\Scripts\python -I scripts\convert_case.py "path\to\case.stp" --out viewer
 ```
 
+On a Mac or Linux, use `python3` and `.venv/bin/python` in place of `.venv\Scripts\python`.
+
+If the maker's download is a `.zip`, unzip it into a folder outside the repo first. If it is only an `.igs`/`.iges`, `.x_t`, `.sldprt` or `.3mf` file, the converter can't read it: say so to the user and build a plain case instead (step 2).
+
 This runs cascadio (STEP to GLB), then trimesh (drops parts under 20 mm such as screws and rivets, scales to mm, and merges the rest into the groups the viewer knows: `glass`, `led`, `rubber`, `alu`, `mesh`, `steel`, `panel`, `under`), then gltfpack (`-cc -kn -km`). Add `--b64` to also write `case.b64.txt` for hosts that refuse `.glb`.
 
 The default grouping guesses from part names. Each maker names parts differently, so check the result:
-1. Run `scripts/inspect_case.py build/case_raw.glb --min-mm 20` and read the names.
-2. Write a rules file like `examples/o11d-evo-rgb/case_rules.json` for this case (which names are glass, LED strips, the removable panel, screws).
-3. Re-run `convert_case.py --skip-step --rules your_rules.json`.
+1. Run `.venv\Scripts\python -I scripts\inspect_case.py build\case_raw.glb --min-mm 20` and read the names. Use the raw model in `build`, not the packed `viewer\case.glb`, which trimesh can't read.
+2. Write a rules file like `examples/o11d-evo-rgb/case_rules.json` for this case (which names are glass, LED strips, the removable panel, screws). Keep it outside `examples/` unless you mean to contribute it. Repeated names show up as `BL`, `BL_1`, `BL_2`: a rule for `^BL$` matches all of them.
+3. Re-run `.venv\Scripts\python -I scripts\convert_case.py --skip-step --rules your_rules.json --out viewer`. `--skip-step` reuses `build\case_raw.glb`, so it needs no STEP path.
 
 ## 4. Find the mounting points
 
-Use `inspect_case.py` again to find the motherboard tray and standoffs, the PCIe slot openings, the PSU bay, the drive cage and the fan brackets. Write down each one in mm in the page's coordinates. Reversed-layout cases are flipped upside down: in `viewer/build.json`, `case.placement` sets `reversed` (turn the case 180° around Z), `height` (lift it so it stands on its feet), `underLift` for the feet and bottom I/O (the converter's `under` group, which stays at the bottom), `offsetX` and `turn`. Set them for the user's case, as the example does for the O11D EVO.
+Use `inspect_case.py` again (on `build\case_raw.glb`) to find the motherboard tray and standoffs, the PCIe slot openings, the PSU bay, the drive cage and the fan brackets. Its numbers are the CAD file's own millimetres, Y up, with the origin wherever the maker put it.
+
+The page doesn't use those numbers as they are: it puts the converted model in a `cad` group (and the feet and bottom I/O in an `under` group) and moves them by `case.placement` in `viewer/build.json`: `reversed` turns the case 180° around Z (reversed-layout cases are mounted upside down), `height` lifts it so it stands on y = 0, `underLift` lifts the feet and bottom I/O (`under_below_mm` in the rules file), `offsetX` centres it and `turn` faces it to the viewer. The example's values are for the O11D EVO in reversed mode. For a new case, set them from the case's bounds (the `bounds mm` line `inspect_case.py` prints); a standard-layout case uses `reversed: false`. Then convert each mounting point into the page's coordinates through the same move and rotation, and write it down in mm.
 
 ## 5. Build and place the parts
 
@@ -64,7 +72,7 @@ The page is split so you change data and part files, not the engine (`viewer/REA
 
 ## 6. Build and check the page
 
-Serve the folder (browsers block `fetch` from `file://`):
+Serve the folder (browsers block `fetch` from `file://`). The page loads three.js from a CDN, so it needs internet.
 
 ```
 cd viewer

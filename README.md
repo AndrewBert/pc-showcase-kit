@@ -12,10 +12,10 @@ Use the strongest model you have for the 3D steps. This kit was built with **Fab
 
 ## Quick start (Claude Code, Windows)
 
-1. Install [Claude Code](https://claude.com/claude-code), Python 3.10+ and Node.js.
+1. Install [Claude Code](https://claude.com/claude-code), Python 3.10 or newer (64-bit, from python.org) and Node.js 18 or newer. On Windows, tick "Add python.exe to PATH" in the Python installer.
 2. Clone this repo and open it:
    ```
-   git clone https://github.com/<you>/pc-showcase-kit
+   git clone https://github.com/AndrewBert/pc-showcase-kit
    cd pc-showcase-kit
    claude
    ```
@@ -24,6 +24,18 @@ Use the strongest model you have for the 3D steps. This kit was built with **Fab
 The agent follows [`.claude/skills/pc-showcase/SKILL.md`](.claude/skills/pc-showcase/SKILL.md). Other agents start from [`AGENTS.md`](AGENTS.md), which points to the same file.
 
 It asks before it downloads anything, and it asks you for the parts Windows can't see: the case, the power supply and the CPU cooler.
+
+The case conversion needs internet the first time: pip downloads cascadio and trimesh, and `npx` downloads gltfpack.
+
+### On a Mac or Linux
+
+Parts detection is Windows only, so tell the agent your parts yourself. The case conversion works the same; only the venv path changes (`.venv/bin/python` in place of `.venv\Scripts\python`):
+
+```
+python3 -m venv .venv
+.venv/bin/python -m pip install -r scripts/requirements.txt
+.venv/bin/python -I scripts/convert_case.py path/to/case.stp --out viewer
+```
 
 ## What's in the repo
 
@@ -34,7 +46,7 @@ scripts/
   detect_parts.ps1                    reads the parts list from Windows (read-only)
   convert_case.py                     STEP -> GLB (cascadio), drops screws, groups materials (trimesh), compresses (gltfpack)
   inspect_case.py                     lists case parts with size and position, to find mounting points
-  requirements.txt                    cascadio, trimesh, numpy
+  requirements.txt                    cascadio, trimesh, numpy (tested version ranges)
 viewer/
   index.html, main.js                 the showcase page (three.js r187, ES modules)
   build.json                          this build: names, parts list, case file, music timing, Showcase shots
@@ -57,4 +69,4 @@ examples/o11d-evo-rgb/
 
 ## Licence
 
-MIT for the code in this repo. See [LICENSE](LICENSE). three.js and the meshoptimizer decoder load from a CDN and are MIT too. cascadio, trimesh and gltfpack are installed by pip and npx and are MIT. cascadio is built on OpenCASCADE, which has its own licence.
+MIT for the code in this repo. See [LICENSE](LICENSE). three.js and the meshoptimizer decoder load from a CDN and are MIT too. cascadio and trimesh are installed by pip, gltfpack (part of meshoptimizer) by npx, and all three are MIT. cascadio is built on OpenCASCADE, which has its own licence (LGPL 2.1 with an exception).
