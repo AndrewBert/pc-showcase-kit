@@ -18,7 +18,8 @@ $o.Monitors = Get-CimInstance -Namespace root\wmi WmiMonitorID -ErrorAction Sile
                 (($_.ManufacturerName | Where-Object {$_} | ForEach-Object {[char]$_}) -join '') + ' ' +
                 (($_.UserFriendlyName | Where-Object {$_} | ForEach-Object {[char]$_}) -join '') }
 $o.CoolingUSB = Get-PnpDevice -PresentOnly -Class USB,HIDClass -ErrorAction SilentlyContinue |
-                Where-Object {$_.FriendlyName -match 'AIO|Cooler|Corsair|NZXT|Lian|RGB|Kraken|iCUE|Fan|Hub|Controller'} |
+                Where-Object {$_.FriendlyName -match 'AIO|Cooler|Corsair|NZXT|Lian|RGB|Kraken|iCUE|Fan|Hub|Controller' -and
+                              $_.FriendlyName -notmatch 'Root Hub|Generic USB Hub|Host Controller|game controller'} |
                 Select-Object -Unique FriendlyName
 $o.Keys | ForEach-Object { "== $_"; $o[$_] | Format-List | Out-String -Width 200 }
 
@@ -29,7 +30,7 @@ Get-PnpDevice -PresentOnly -Class Display | Select-Object FriendlyName, Instance
 Get-ItemProperty HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*,
                  HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall\*,
                  HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\* -ErrorAction SilentlyContinue |
-  Where-Object {$_.DisplayName -match 'iCUE|Corsair|NZXT|CAM|L-Connect|Lian|SignalRGB|OpenRGB|Thermaltake|Cooler Master|Deepcool|Arctic|be quiet|Fractal|Phanteks|HYTE|Armoury|Mystic|MSI Center|FanControl'} |
+  Where-Object {$_.DisplayName -match 'iCUE|Corsair|NZXT|\bCAM\b|L-Connect|Lian|SignalRGB|OpenRGB|Thermaltake|Cooler Master|Deepcool|Arctic|be quiet|Fractal|Phanteks|HYTE|Armoury|Mystic|MSI Center|FanControl'} |
   Select-Object -Unique DisplayName | Format-Table -AutoSize | Out-String -Width 200
 
 "== Fan / RGB config folders found (read the small JSON files inside to count fans and their models)"
