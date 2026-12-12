@@ -48,7 +48,7 @@ The default grouping guesses from part names. Each maker names parts differently
 
 ## 4. Find the mounting points
 
-Use `inspect_case.py` again to find the motherboard tray and standoffs, the PCIe slot openings, the PSU bay, the drive cage and the fan brackets. Write down each one in mm in the page's coordinates. Reversed-layout cases are flipped upside down: rotate the case group by 180° around Z and keep the feet and bottom I/O in an `under` group, as the example does.
+Use `inspect_case.py` again to find the motherboard tray and standoffs, the PCIe slot openings, the PSU bay, the drive cage and the fan brackets. Write down each one in mm in the page's coordinates. Reversed-layout cases are flipped upside down: in `viewer/build.json`, `case.placement` sets `reversed` (turn the case 180° around Z), `height` (lift it so it stands on its feet), `underLift` for the feet and bottom I/O (the converter's `under` group, which stays at the bottom), `offsetX` and `turn`. Set them for the user's case, as the example does for the O11D EVO.
 
 ## 5. Build and place the parts
 
