@@ -136,7 +136,7 @@ public static class PcsDisp {
   $list = New-Object System.Collections.ArrayList
   for ($i = 0; $i -lt 16; $i++) {
     $dd = New-Object PcsDisp+DISPLAY_DEVICE; $dd.cb = [Runtime.InteropServices.Marshal]::SizeOf($dd)
-    if (-not [PcsDisp]::EnumDisplayDevices($null, [uint32]$i, [ref]$dd, 0)) { break }
+    if (-not [PcsDisp]::EnumDisplayDevices([NullString]::Value, [uint32]$i, [ref]$dd, 0)) { break }
     if (($dd.StateFlags -band 1) -eq 0) { continue }   # 1 = attached to the desktop
     $dm = New-Object PcsDisp+DEVMODE; $dm.dmSize = [int16][Runtime.InteropServices.Marshal]::SizeOf($dm)
     if (-not [PcsDisp]::EnumDisplaySettings($dd.DeviceName, -1, [ref]$dm)) { continue }   # -1 = current mode
@@ -220,7 +220,7 @@ if ($fc) {
   $m = (Get-Content $fc -Raw | ConvertFrom-Json).Main
   $fcFans = @($m.FanSensors | ForEach-Object { $_.Name }); $fcControls = @($m.Controls | ForEach-Object { $_.Name })
   $defaultFan = '^(System Fan|CPU Fan|CPU Optional Fan|Pump Fan|Pump|Chassis Fan|SYS_FAN|CPU_FAN|CHA_FAN|Fan|Fan Control|Control|GPU( Fan)?|GPU Fan Control|AIO Pump|W_PUMP|PUMP)\s*[#_]?\s*\d*$'
-  $named = @(($fcFans + $fcControls) | Where-Object { $_ -and $_ -notmatch $defaultFan -and $_ -notmatch '^(NVIDIA|AMD|Radeon|GeForce)' })
+  $named = @(($fcFans + $fcControls) | Where-Object { $_ -and $_ -notmatch $defaultFan -and $_ -notmatch '^((Fan|Control)\s*#?\d*\s*-\s*)?(NVIDIA|AMD|Radeon|GeForce|Intel)' })   # "Fan 1 - NVIDIA ..." is FanControl's default GPU fan name
   $fanNamed = $named.Count -gt 0
   $r.fanControl = [ordered]@{ fans = $fcFans; controls = $fcControls; namedByUser = $named } }
 
