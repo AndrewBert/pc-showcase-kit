@@ -11,17 +11,51 @@ The repo's starting point is `viewer/` (the page, `build.json` for the build's d
 
 ## 1. Read the parts list
 
-Run `scripts/detect_parts.ps1` in PowerShell:
+**You run the scan yourself, first, before you ask the user anything.** Never ask the user to run a command, paste anything, open System Information or click through apps. Do not drive admin app windows (CPU-Z, L-Connect) with computer use: they ignore its clicks.
+
+First check that your shell is on the user's PC: `uname -s` prints `MINGW64…` or `MSYS…` in Git Bash on Windows, and `command -v powershell.exe` finds PowerShell. If it prints `Linux` or `Darwin`, or there is no `powershell.exe`, you are in a sandbox (Cowork in the Claude desktop app works this way) and the scan can't see the user's parts from there. Then:
+
+1. **If you have computer use,** run the scan through the PC's own PowerShell. In File Explorer, open the repo folder, click the address bar, type `powershell` and press Enter: a normal (not admin) PowerShell window opens in that folder. Type `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\detect_parts.ps1` and press Enter. The script writes `build\parts.json` into the repo folder, which is your attached workspace folder, so read it from there with your file tools. Close the window when it's done.
+2. **If you don't,** stop and tell the user in one line that the parts scan needs Claude Code, which runs on their PC: the Code tab in the Claude desktop app, or the `claude` command in a terminal, opened in this repo folder. Don't fall back to asking them for each part.
+
+If your shell is on the PC, run the scan script with your shell tool. From Git Bash (Claude Code's shell on Windows), use forward slashes:
 
 ```
-powershell -ExecutionPolicy Bypass -File scripts\detect_parts.ps1
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/detect_parts.ps1
 ```
 
-It reads the board, CPU, GPU, RAM, drives and monitors, plus fan and RGB software (iCUE, L-Connect, FanControl, SignalRGB). Windows cannot see the **case**, the **power supply** or the **CPU cooler**, and usually not the fan models. Ask the user for those, one question at a time. Also ask:
-- the case colour and whether it uses a reversed or standard layout
-- where each fan group sits (top, side, bottom, rear) and how many
+From PowerShell: `powershell -NoProfile -ExecutionPolicy Bypass -File scripts\detect_parts.ps1`
 
-For the GPU, the PCI `SUBSYS` vendor id tells you the board partner (for example PNY, ASUS, MSI). Look up that exact card's length, height, slot count and fan count on the maker's spec page.
+It needs no admin rights and changes nothing. It prints a short summary and writes everything to `build/parts.json` (git ignores `build/`). Read that file. It has:
+- `board`, `cpu`, `ram` (each stick's `maker` and `partNumber`; `makerFrom` says whether the maker came from Windows, the JEDEC id or the part number), `gpu` (with `boardPartner`, the card's maker, and `vramGB`; an entry with `integrated: true` is the CPU's built-in graphics, not a card, so leave it out of the build), `drives`, `monitors` (model and approximate size) and `displays` (resolution and refresh rate per monitor)
+- `usb`: devices that talk over USB. AIO coolers, fan and RGB hubs and "digital" power supplies (Corsair HXi, RMi and AXi, NZXT E series) show up here. `busName` is the name the device reports about itself and is often the exact model. Entries flagged `looksLikePsu` or `likelyCoolingOrRgb` are the ones to read first. Cameras, mics, docks, keyboards and mice are never flagged.
+- `software` and `settingsFiles`: installed fan and RGB apps and their settings files on disk. Read the small settings files (JSON, XML, INI, CONFIG) for fan counts, fan names and lighting colours.
+- `signalRgb`: the devices SignalRGB found on this PC and how each channel is set up, from its registry key. SignalRGB's folders hold a library of every device it supports, so the scan skips them: never take a device from that library as part of this PC.
+- `fanControl`: fan and header names from FanControl. Only `namedByUser` tells you anything: names like "System Fan #1" or "Pump Fan" are the board's headers, not fans, and don't prove an AIO.
+- `maybePrebuilt` and `system`: for a prebuilt PC, the system model often names the case.
+- `tools`: CPU-Z (any build, including a board maker's own such as "CPU-Z MSI"), OpenRGB and HWiNFO if they are already installed.
+- `stillNeeded`: the parts the scan could not find. This is your list of questions.
+
+Count RAM sticks from the `ram` list, one entry per stick. Never work out the count from the total: 64 GB can be 2 × 32 or 4 × 16.
+
+Look up each part you found on its maker's spec page: the GPU's length, height, slot count and fan count (use `boardPartner` plus the name); the RAM kit's height and whether it has RGB (search the `partNumber`); the AIO's radiator size.
+
+Two look-ups often stay open, and the scan lists both in `stillNeeded`. A stick's part number is the module's, not the kit's: G.Skill's `F5-6000J3038F16G` fits Trident Z5 RGB, Trident Z5 Neo and Flare X5, so if the search can't pick one, ask which series and whether it lights up. The GPU's ids give the maker and the chip, not which of that maker's cards it is (PNY sells several RTX 4080 SUPER designs that look different); search `boardPartnerModelId` with the chip name, and if that finds nothing, the photo or the user settles it.
+
+### Filling the gaps
+
+Work through `stillNeeded` in this order. Stop for a part as soon as you have it.
+
+1. **Settings.** For RGB colours, fans and the cooler, read `signalRgb` and the files in `settingsFiles` first. From a sandbox you can't open these paths or run the tools in steps 2 and 3, so go straight to the photo.
+2. **OpenRGB, if installed** (`tools.openrgb`): `"<path>" --noautoconnect --list-devices` lists the RGB devices it can see. It may ask for admin rights; if Windows shows a prompt, tell the user it is OpenRGB reading their devices.
+3. **CPU-Z, only for a blank RAM part number or a blank board name.** If it is installed (`tools.cpuz`), run it in its no-window report mode: `"<path>" -txt=<full path>\build\cpuz` writes a text report (look for `cpuz.txt` there, or in CPU-Z's own folder). It needs admin rights, so Windows shows the user one prompt to allow. If CPU-Z is not installed, ask before you download the zip from cpuid.com. Don't use HWiNFO for this, even when `tools.hwinfo` is set: its command-line reports need the paid Pro version.
+4. **One photo.** Ask once for a photo of the PC with the glass side facing the camera and the lights on. One photo answers the case, case colour, layout, cooler, fan count and positions, and RGB colours together. Do this before you ask about those parts one by one. For a moving lighting effect, a screenshot of the effect's screen in their RGB app (name, colours, speed) beats any description.
+5. **The power supply.** Windows can't see most power supplies. Ask once: "Which power supply do you have?" If they don't know, offer two easy ways: you can search their email for the order confirmation, if you can read their mail and they say yes; or they can send a photo of the label on the side of the power supply.
+6. **Ask what is left**, one question at a time, with likely answers to pick from where you can (for example "Is the cooler an AIO or an air cooler?").
+
+If an app window really has to be opened (it shouldn't), ask the user to click it. CPU-Z, L-Connect and similar apps run as admin and ignore clicks from computer use.
+
+Keep a short parts list as you go, and mark each part as **detected** (from the scan), **confirmed** (the user said so, or a photo shows it) or **not confirmed** (an order email, a guess from a photo, a likely variant). An order email is a lead, not proof: the user may have returned or swapped the part. Show the user the not-confirmed parts in one message before you build, so they can correct them.
 
 ## 2. Find the case maker's CAD file
 
@@ -96,3 +130,8 @@ The kit ships with no song. If the user wants music, they pick a track they have
 - **CAD part names are the only clue** to what each part is. Read them and map them by hand.
 - **iPhone silent switch mutes web audio.** Set the audio session to playback and loop a silent clip before the music starts. The page already does this.
 - **Page downloads are blocked in artifacts.** The Record button needs the artifact downloads permission there.
+
+## Lessons from the first outside test
+
+- **The parts step took most of a 30-minute run.** The agent's shell was a Linux sandbox, so the scan couldn't run. It asked the user to do steps by hand, fell back to System Information, had the user install CPU-Z and click its tabs (computer use couldn't drive that admin window), guessed the RAM stick count from the total, and searched email for the power supply. The scan now writes `build/parts.json` and lists what is still missing, step 1 says how to run it from a sandbox without the user's hands, and it gives one fallback order.
+- **The first run on a real PC (Dec 2026) found the main parts but misled in six places.** It listed the Ryzen's built-in graphics as a second card, read the G.Skill RAM maker as "Unknown", listed SignalRGB's library of supported devices as if it were the PC's hardware, flagged a webcam, a dock and a mic as cooling devices, missed the MSI build of CPU-Z, and stopped asking about fans because FanControl's default header names existed. The scan now handles each of these.
